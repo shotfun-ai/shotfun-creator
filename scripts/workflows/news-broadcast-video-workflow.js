@@ -17,7 +17,7 @@ import {
 } from '../core/workflow-runtime.js';
 
 export const WORKFLOW_ID = 'news-broadcast-video';
-export const WORKFLOW_VERSION = '2026.05.25';
+export const WORKFLOW_VERSION = '2026.09.28';
 
 const MIN_STORY_COUNT = 1;
 const MAX_STORY_COUNT = 5;
@@ -602,6 +602,7 @@ export function buildNewsBroadcastVideoPlan(options = {}) {
     fps: normalized.fps,
     prompt: normalized.prompt,
     useShotfunTts: normalized.useShotfunTts,
+    audioKind: normalized.audioKind,
     voicePlatform: normalized.voicePlatform,
     voiceName: normalized.voiceName,
     voiceId: normalized.voiceId,
@@ -633,7 +634,7 @@ export function buildNewsBroadcastVideoPlan(options = {}) {
   const steps = buildPlanSteps(normalized, payload);
   const cost = estimateCost(steps
     .filter((step) => step.registryId && step.includeInCost !== false)
-    .map((step) => ({ registryId: step.registryId, count: step.count })));
+    .map((step) => ({ registryId: step.registryId, count: step.count, durationSeconds: step.durationSeconds })));
 
   return {
     workflow: WORKFLOW_ID,
@@ -884,7 +885,7 @@ export async function runNewsBroadcastVideoWorkflow(options = {}, deps = {}) {
       stepId: '02-narration-plan',
       name: 'narration',
       status: normalized.useShotfunTts ? 'planned' : 'skipped',
-      registryId: normalized.useShotfunTts ? 'audio.tts_single_voice' : undefined,
+      registryId: normalized.useShotfunTts ? narrationAudioRegistryId(normalized) : undefined,
       textArtifacts: [{ name: 'narration-script', path: await persistTextFile(paths.textsDir, 'narration-script.txt', payload.narration.text) }],
       summary: {
         mode: normalized.useShotfunTts ? 'shotfun-tts-dry-run' : 'external-audio-or-text-only',
@@ -1004,11 +1005,23 @@ function buildPlanSteps(options, payload) {
       name: 'narration',
       service: options.useShotfunTts ? 'audio-generation-service' : 'local-file',
       function: options.useShotfunTts ? 'generateAudio' : 'persistNarrationText',
-      registryId: options.useShotfunTts ? 'audio.tts_single_voice' : undefined,
-      includeInCost: !options.dryRun,
-      inputHash: hashInputs({ text: payload.narration.text, voiceName: options.voiceName, voiceId: options.voiceId }),
+      registryId: options.useShotfunTts ? narrationAudioRegistryId(options) : undefined,
+      durationSeconds: narrationTargetDuration(payload),
+      includeInCost: true,
+      inputHash: hashInputs({ text: payload.narration.text, audioKind: options.audioKind, voiceName: options.voiceName, voiceId: options.voiceId, durationSeconds: narrationTargetDuration(payload) }),
     },
   ];
+  if (options.useShotfunTts && !options.ttsPreviewApproved) {
+    steps.splice(2, 0, {
+      stepId: VOICE_PREVIEW_STEP_ID,
+      name: 'tts-preview',
+      service: 'audio-generation-service',
+      function: 'generateAudio',
+      registryId: narrationAudioRegistryId(options, true),
+      durationSeconds: estimatedSpeechDuration(DEFAULT_TTS_PREVIEW_TEXT),
+      inputHash: hashInputs({ text: DEFAULT_TTS_PREVIEW_TEXT, audioKind: options.audioKind, voiceName: options.voiceName, voiceId: options.voiceId }),
+    });
+  }
   if (needsVisuals) {
     steps.push({
       stepId: '03-story-visuals',
@@ -1038,11 +1051,9 @@ async function generateNarrationWithShotFun({ normalized, payload, paths, deps }
   const generateAudio = deps.generateAudio || (await import('../services/audio-generation-service.js')).generateAudio;
   const result = await generateAudio({
     projectCode: normalized.projectCode,
-    kind: 'single',
-    voicePlatform: normalized.voicePlatform,
-    voiceName: normalized.voiceName,
-    voiceId: normalized.voiceId,
+    ...narrationAudioOptions(normalized),
     text: payload.narration.text,
+    durationSeconds: narrationTargetDuration(payload),
     wait: true,
     agentOutput: true,
   });
@@ -1050,13 +1061,13 @@ async function generateNarrationWithShotFun({ normalized, payload, paths, deps }
     stepId: '02-narration',
     name: 'narration',
     status: 'success',
-    registryId: 'audio.tts_single_voice',
+    registryId: narrationAudioRegistryId(normalized),
     taskNo: result.taskNo,
     resultUrls: result.resultUrls,
     assetRefs: result.assetRefs,
     localFiles: result.localFiles,
     textArtifacts: [{ name: 'narration-script', path: await persistTextFile(paths.textsDir, 'narration-script.txt', payload.narration.text) }],
-    summary: { kind: 'shotfun-tts', voicePlatform: normalized.voicePlatform, voiceName: normalized.voiceName, voiceId: normalized.voiceId },
+    summary: { kind: normalized.audioKind, voicePlatform: normalized.voicePlatform || 'seed_audio', voiceName: normalized.voiceName, voiceId: normalized.voiceId },
   });
 }
 
@@ -1390,7 +1401,8 @@ function normalizeOptions(options = {}) {
     visualPromptPlanApproved: Boolean(options.approveVisualPromptPlan || options.visualPromptPlanApproved),
     narrationAudioApproved: Boolean(options.approveNarrationAudio || options.narrationAudioApproved),
     useShotfunTts: Boolean(options.useShotfunTts),
-    voicePlatform: options.voicePlatform || 'minimax',
+    audioKind: options.voiceId || options.voicePlatform ? 'single' : 'seed-audio',
+    voicePlatform: options.voicePlatform || (options.voiceId ? 'minimax' : undefined),
     voiceName: options.voiceName || '播报男声',
     voiceId: options.voiceId,
     ttsPreviewApproved: Boolean(options.approveTtsPreview || options.ttsPreviewApproved),
@@ -1703,6 +1715,25 @@ function narrationDuration(payload) {
   return Number.isFinite(duration) && duration > 0 ? duration : 0;
 }
 
+function estimatedSpeechDuration(text = '') {
+  const chineseCharacters = (text.match(/\p{Script=Han}/gu) || []).length;
+  const words = (text.match(/[A-Za-z0-9]+(?:'[A-Za-z]+)?/g) || []).length;
+  return Math.max(5, Math.ceil(chineseCharacters / 4 + words / 2.5));
+}
+
+function narrationTargetDuration(payload) {
+  return narrationDuration(payload) || estimatedSpeechDuration(payload.narration.text);
+}
+
+function narrationAudioRegistryId(options, preview = false) {
+  return options.audioKind === 'seed-audio' ? 'audio.seed_audio' : preview ? 'audio.tts_voice_preview' : 'audio.tts_single_voice';
+}
+
+function narrationAudioOptions(options, preview = false) {
+  if (options.audioKind === 'seed-audio') return { kind: 'seed-audio', voiceName: options.voiceName };
+  return { kind: preview ? 'preview' : 'single', voicePlatform: options.voicePlatform, voiceName: options.voiceName, voiceId: options.voiceId };
+}
+
 function shouldGenerateStoryVisuals(options, payload) {
   if (options.generateStoryVisuals === false) return false;
   return missingVisualStories(payload).length > 0;
@@ -1870,7 +1901,7 @@ function buildConfirmationPlan({ payload, normalized, visualGrammarLibrary = VIS
   const visualStyleNote = normalized.visualStyleNote || payload.visualStyleNote || DEFAULT_LOOK_AND_FEEL;
   const libraryMeta = grammarCatalogMeta(visualGrammarLibrary);
   const ttsVoice = {
-    platform: normalized.voicePlatform,
+    platform: normalized.voicePlatform || 'seed_audio',
     name: normalized.voiceName,
     id: normalized.voiceId || null,
     previewText: DEFAULT_TTS_PREVIEW_TEXT,
@@ -2293,9 +2324,9 @@ function renderNarrationReviewGateMarkdown(payload, normalized) {
 
 ## 下一步请你确认
 
-- 平台：${normalized.voicePlatform}
+- 平台：${normalized.voicePlatform || 'seed_audio'}
 - 声音：${normalized.voiceName}
-- 声音 id：${normalized.voiceId || 'catalog default'}
+- 声音 id：${normalized.voiceId || (normalized.audioKind === 'seed-audio' ? '不使用目录音色 ID' : 'catalog default')}
 - 音频文件：${payload.narration.audioFile || 'not yet persisted'}
 - 时长：${payload.narration.durationSeconds || 0}s
 
@@ -2326,13 +2357,14 @@ function renderBgmStyleGateMarkdown(payload, normalized) {
 async function generateTtsPreviewWithShotFun({ normalized, payload, paths, deps }) {
   const generateAudio = deps.generateAudio || (await import('../services/audio-generation-service.js')).generateAudio;
   const previewText = DEFAULT_TTS_PREVIEW_TEXT;
+  const durationSeconds = estimatedSpeechDuration(previewText);
+  const cost = estimateCost([{ registryId: narrationAudioRegistryId(normalized, true), durationSeconds }]);
+  withCostGuard({ estimated: cost.estimated, confirm: normalized.confirm });
   const result = await generateAudio({
     projectCode: normalized.projectCode,
-    kind: 'preview',
-    voicePlatform: normalized.voicePlatform,
-    voiceName: normalized.voiceName,
-    voiceId: normalized.voiceId,
+    ...narrationAudioOptions(normalized, true),
     text: previewText,
+    durationSeconds,
     wait: true,
     agentOutput: true,
   });
@@ -2341,7 +2373,7 @@ async function generateTtsPreviewWithShotFun({ normalized, payload, paths, deps 
     stepId: VOICE_PREVIEW_STEP_ID,
     name: 'tts-preview',
     status: 'planned',
-    registryId: 'audio.tts_voice_preview',
+    registryId: narrationAudioRegistryId(normalized, true),
     taskNo: result.taskNo,
     resultUrls: result.resultUrls,
     assetRefs: result.assetRefs,
@@ -2349,7 +2381,7 @@ async function generateTtsPreviewWithShotFun({ normalized, payload, paths, deps 
     textArtifacts: [{ name: 'tts-preview-text', path: textPath }],
     summary: {
       kind: 'voice-preview',
-      voicePlatform: normalized.voicePlatform,
+      voicePlatform: normalized.voicePlatform || 'seed_audio',
       voiceName: normalized.voiceName,
       voiceId: normalized.voiceId,
       previewText,

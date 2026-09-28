@@ -31,7 +31,7 @@ describe('workflow runtime', () => {
   it('estimates costs from registry ids and counts', () => {
     const cost = estimateCost([
       { registryId: 'image.nano2', count: 2 },
-      { registryId: 'audio.tts_single_voice' },
+      { registryId: 'audio.tts_single_voice', durationSeconds: 1 },
     ]);
 
     assert.equal(cost.currency, 'credits');
@@ -59,6 +59,22 @@ describe('workflow runtime', () => {
       () => estimateCost([{ registryId: 'video.sd2_mini_720p', count: 2 }]),
       /requires durationSeconds or totalDurationSeconds/,
     );
+  });
+
+  it('prices Seed Audio by generated seconds, not calls', () => {
+    const cost = estimateCost([{ registryId: 'audio.seed_audio', count: 2, durationSeconds: 10 }]);
+    assert.equal(cost.items[0].unitCredits, 5);
+    assert.equal(cost.items[0].priceUnit, 'per_second');
+    assert.equal(cost.items[0].totalDurationSeconds, 20);
+    assert.equal(cost.estimated, 100);
+    assert.equal(estimateCost([{ registryId: 'audio.seed_audio', durationSeconds: 5 }]).estimated, 25);
+    assert.equal(estimateCost([{ registryId: 'audio.seed_audio', totalDurationSeconds: 2.5 }]).estimated, 12.5);
+  });
+
+  it('requires a duration for all per-second audio estimates', () => {
+    for (const registryId of ['audio.seed_audio', 'audio.tts_single_voice', 'audio.voice_clone_direct']) {
+      assert.throws(() => estimateCost([{ registryId }]), /requires durationSeconds or totalDurationSeconds/);
+    }
   });
 
   it('limits concurrent work', async () => {

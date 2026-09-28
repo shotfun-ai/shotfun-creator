@@ -136,6 +136,10 @@ If voice consistency is required:
 - create ShotFun project assets when the downstream model requires `Asset://...`;
 - never store voice samples, private asset URLs, or signed URLs in tracked skill files.
 
+When generating a separate narration track, default to `seed_audio` for both ordinary speech and reference-audio generation. Pass the confirmed script via `--text`, the authorized voice sample via `--audio-url` or `--voice-url`, and an agreed target duration via `--duration-seconds`. Upload local samples to a private, backend-accessible HTTP(S) URL first; do not pass local paths or `Asset://...` as Seed Audio reference URLs. Do not assume this mode creates a reusable voice ID.
+
+Seed Audio costs 5 credits per generated second (RMB 0.02 per second). Confirm the duration and budget before paid generation; the default duration is 5 seconds. Split longer scripts and confirm supported duration bounds rather than assuming an arbitrary-length request is supported. Catalog TTS or legacy cloning requires an explicit user choice.
+
 ### 5. Video Planning
 
 Call `task-skills/scripted-talking-video.md`.
@@ -219,4 +223,3 @@ Return:
 - Strict lip-sync or digital-human behavior is not guaranteed unless a dedicated supported model/service is selected.
 - Final stitching depends on available assembly tools.
 - Publishing to external platforms should be handled by a separate publishing workflow after review.
-

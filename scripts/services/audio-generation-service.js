@@ -21,16 +21,16 @@ import { resolveVoice } from "./voice-catalog.js";
 /**
  * 音频生成服务。
  *
- * 支持单句 TTS、两步音色克隆、克隆直生成、音色预览、音色列表和任务配音请求。
+ * 默认使用 Seed Audio 生成音频或参考音频生成；显式 kind 保留其他 TTS/克隆服务。
  * 入参 schema 见 capability-schema.js#audio-generation；conditional required 校验由 schema-runtime 处理。
  */
-export const SERVICE_VERSION = "2026.07.29";
+export const SERVICE_VERSION = "2026.09.28";
 
 /**
  * 生成或规划音频任务。
  */
-export async function generateAudio(options, deps = {}) {
-  const normalized = normalizeInputs("audio-generation", options);
+export async function generateAudio(options = {}, deps = {}) {
+  const normalized = normalizeInputs("audio-generation", prepareAudioOptions(options));
   if (!AUDIO_TASKS[normalized.kind])
     throw new ShotFunOpenApiError(`Unknown audio kind: ${normalized.kind}`);
   if (normalized.kind === "seed-audio")
@@ -61,6 +61,44 @@ export async function generateAudio(options, deps = {}) {
   });
 }
 
+function prepareAudioOptions(options) {
+  const seedNames = new Set(['seed_audio', 'seed-audio']);
+  const useSeedAudio = seedNames.has(options.model) || !options.kind || seedNames.has(options.kind);
+  if (!useSeedAudio) return options;
+  if (options.model && !seedNames.has(options.model)) {
+    throw new ShotFunOpenApiError('For another audio model, explicitly select its --kind (for example clone-direct).');
+  }
+  if (options.voiceId || options.voicePlatform) {
+    throw new ShotFunOpenApiError('Seed Audio uses prompts and reference audio, not catalog voice IDs. Use --kind single for a catalog voice.');
+  }
+  if (options.audioUrls !== undefined && !Array.isArray(options.audioUrls)) {
+    throw new ShotFunOpenApiError('audioUrls must be an array.');
+  }
+  for (const field of ['text', 'prompt']) {
+    if (options[field] !== undefined && typeof options[field] !== 'string') {
+      throw new ShotFunOpenApiError(`${field} must be a string.`);
+    }
+  }
+  const audioUrls = [...new Set([
+    ...(options.audioUrls || []),
+    ...(options.voiceUrl ? [options.voiceUrl] : []),
+  ])];
+  const text = String(options.text || '').trim();
+  const prompt = String(options.prompt || '').trim();
+  const instructions = [prompt];
+  if (text) {
+    if (!prompt) {
+      instructions.push(audioUrls.length
+        ? 'Generate speech using the provided reference audio for vocal identity and speaking style.'
+        : 'Generate natural speech.');
+    }
+    if (options.voiceName) instructions.push(`Voice description: ${options.voiceName}.`);
+    if (options.language && options.language !== 'auto') instructions.push(`Language: ${options.language}.`);
+    instructions.push(`Speak exactly the following text:\n${text}`);
+  }
+  return { ...options, kind: 'seed-audio', prompt: instructions.filter(Boolean).join('\n'), audioUrls };
+}
+
 async function generateSeedAudio(options, deps = {}) {
   const preset = resolveAudioTaskPreset(options.kind, options, deps);
   const taskCode = options.taskCode || preset.taskCode;
@@ -68,6 +106,9 @@ async function generateSeedAudio(options, deps = {}) {
     preset,
     buildInputParams("seed-audio", options),
   );
+  if (!Number.isFinite(inputParams.durationSeconds) || inputParams.durationSeconds <= 0) {
+    throw new ShotFunOpenApiError('Seed Audio durationSeconds must be a positive number.');
+  }
 
   return await runTask({
     client: options.dryRun ? undefined : deps.client || createClient(),
@@ -81,6 +122,7 @@ async function generateSeedAudio(options, deps = {}) {
     meta: {
       category: "audio",
       kind: "seed-audio",
+      model: "seed_audio",
       taskCode,
       region: preset.region,
       serviceVersion: SERVICE_VERSION,

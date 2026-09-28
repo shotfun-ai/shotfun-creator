@@ -14,6 +14,7 @@
     "dry-run:video-analysis": "node cli/video-analyze.js --project-code demo --video-url https://example.com/a.mp4 --dry-run",
     "dry-run:asr": "node cli/asr-transcribe.js --project-code demo --audio-url https://example.com/a.wav --run-id dry-run-asr --dry-run",
     "dry-run:audio-clone-direct": "node cli/audio-generate.js --project-code demo --kind clone-direct --voice-url https://example.com/ref.wav --clone-name Narrator --voice-prefix narrator --text \"Hello\" --language zh --model cosyvoice-v3-flash --dry-run",
+    "dry-run:audio-reference": "node cli/audio-generate.js --project-code demo --model seed_audio --voice-url https://example.com/ref.wav --text \"Hello\" --dry-run",
     "dry-run:video-subtitle": "node cli/run-workflow.js --workflow video-subtitle --project-code demo --video-url https://example.com/a.mp4 --storyboard-text \"Hello\" --run-id dry-run-video-subtitle --dry-run",
     "dry-run:video-process": "node cli/video-process.js --project-code demo --operation subtitle-remove --video-url https://example.com/a.mp4 --dry-run",
     "dry-run:audio": "node cli/audio-generate.js --project-code demo --voice-name \"Narrator\" --text \"Hello\" --dry-run",

@@ -83,7 +83,7 @@ describe('audio generation service', () => {
     );
   });
 
-  it('builds a default TTS dry-run request', async () => {
+  it('defaults text generation to Seed Audio', async () => {
     const result = await generateAudio({
       projectCode: 'demo',
       voiceName: 'Narrator',
@@ -93,19 +93,65 @@ describe('audio generation service', () => {
 
     assert.deepEqual(result.request, {
       projectCode: 'demo',
-      taskCode: 'agent_tts_minimax',
+      taskCode: 'agent_seed_audio_cn',
       inputParams: {
-        voiceName: 'Narrator',
-        text: 'Hello',
-        language: 'auto',
+        durationSeconds: 5,
+        prompt: 'Generate natural speech.\nVoice description: Narrator.\nSpeak exactly the following text:\nHello',
+        imageUrls: [],
+        videoUrls: [],
+        audioUrls: [],
       },
     });
     assert.equal(result.category, 'audio');
+    assert.equal(result.model, 'seed_audio');
+  });
+
+  it('defaults reference speech to Seed Audio and deduplicates reference URLs', async () => {
+    const reference = 'https://example.com/reference.wav';
+    const result = await generateAudio({
+      projectCode: 'demo', voiceUrl: reference, audioUrls: [reference],
+      text: 'Hello', durationSeconds: 10, language: 'en', dryRun: true,
+    });
+    assert.equal(result.request.taskCode, 'agent_seed_audio_cn');
+    assert.equal(result.request.inputParams.durationSeconds, 10);
+    assert.deepEqual(result.request.inputParams.audioUrls, [reference]);
+    assert.match(result.request.inputParams.prompt, /reference audio for vocal identity/);
+    assert.match(result.request.inputParams.prompt, /Language: en/);
+    assert.match(result.request.inputParams.prompt, /Speak exactly the following text:\nHello/);
+  });
+
+  it('accepts the seed_audio kind and model aliases', async () => {
+    for (const selector of [{ kind: 'seed_audio' }, { model: 'seed_audio' }, { kind: 'clone-direct', model: 'seed_audio' }]) {
+      const result = await generateAudio({ projectCode: 'demo', text: 'Hello', dryRun: true, ...selector });
+      assert.equal(result.kind, 'seed-audio');
+      assert.equal(result.request.taskCode, 'agent_seed_audio_cn');
+    }
+  });
+
+  it('preserves custom instructions and exact spoken text', async () => {
+    const result = await generateAudio({ projectCode: 'demo', prompt: 'Speak calmly.', text: 'Hello', dryRun: true });
+    assert.equal(result.request.inputParams.prompt, 'Speak calmly.\nSpeak exactly the following text:\nHello');
+  });
+
+  it('rejects incompatible voice selectors and malformed references for Seed Audio', async () => {
+    for (const selector of [{ voiceId: 'voice_123' }, { voicePlatform: 'minimax' }]) {
+      await assert.rejects(() => generateAudio({ text: 'Hello', dryRun: true, ...selector }), /Use --kind single/);
+    }
+    await assert.rejects(() => generateAudio({ text: 'Hello', audioUrls: 'https://example.com/ref.wav', dryRun: true }), /audioUrls must be an array/);
+    await assert.rejects(() => generateAudio({ text: 'Hello', model: 'cosyvoice-v3-flash', dryRun: true }), /explicitly select its --kind/);
+  });
+
+  it('preserves prompt type validation and requires a positive Seed Audio duration', async () => {
+    await assert.rejects(() => generateAudio({ prompt: 123, dryRun: true }), /prompt must be a string/);
+    for (const durationSeconds of [0, -1]) {
+      await assert.rejects(() => generateAudio({ text: 'Hello', durationSeconds, dryRun: true }), /durationSeconds must be a positive number/);
+    }
   });
 
   it('submits caller voiceId through the backend voiceName field', async () => {
     const result = await generateAudio({
       projectCode: 'demo',
+      kind: 'single',
       voiceId: 'voice_123',
       text: 'Hello',
       dryRun: true,
@@ -142,7 +188,7 @@ describe('audio generation service', () => {
 
   it('requires a voice selector for single TTS unless listing voices', async () => {
     await assert.rejects(
-      () => generateAudio({ projectCode: 'demo', text: 'Hello', dryRun: true }),
+      () => generateAudio({ projectCode: 'demo', kind: 'single', text: 'Hello', dryRun: true }),
       /Missing voice selector/,
     );
   });
@@ -153,6 +199,7 @@ describe('audio generation service', () => {
     const result = await generateAudio({
       projectCode: 'demo',
       voicePlatform: 'demo',
+      kind: 'single',
       voiceName: 'Lina',
       text: 'Hello',
       dryRun: true,
@@ -182,6 +229,7 @@ describe('audio generation service', () => {
     const result = await generateAudio({
       projectCode: 'demo',
       voicePlatform: 'demo',
+      kind: 'single',
       text: 'Hello',
       dryRun: true,
       voiceReferenceDir,
@@ -198,6 +246,7 @@ describe('audio generation service', () => {
     const result = await generateAudio({
       projectCode: 'demo',
       voicePlatform: 'legacy',
+      kind: 'single',
       text: 'Hello',
       dryRun: true,
       voiceReferenceDir,

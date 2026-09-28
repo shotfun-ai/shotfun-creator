@@ -108,7 +108,7 @@ git pull --ff-only
 
 已同步 ShotFun Core 的通用原子服务、CLI、模型注册表和音色目录：
 
-- 图片生成与编辑、参考生视频、语音合成、声音克隆和多模态音频生成。
+- 图片生成与编辑、参考生视频、语音合成、声音克隆和多模态音频生成；普通音频和参考音频生成默认使用 `seed_audio`。
 - 视频分析（支持本地代理和分段）、音视频转录、SRT 生成、字幕烧录与字幕去除。
 - 素材上传与报白、可用积分余额查询。
 - 已有后端文本任务调用、批量执行与恢复、结构化产物保存、模型 JSON 修复审查及兼容视频拼接。
@@ -241,7 +241,7 @@ See `CREDITS.md` for external design-methodology acknowledgements used by specif
 
 The reusable ShotFun Core services, CLIs, model registry, and voice catalog are synchronized into this project:
 
-- Image generation and editing, reference-to-video generation, TTS, voice cloning, and multimodal audio generation.
+- Image generation and editing, reference-to-video generation, TTS, voice cloning, and multimodal audio generation. Both standard audio generation and reference-audio generation default to `seed_audio`.
 - Video analysis with local proxies and chunking, audio/video transcription, SRT generation, subtitle burning, and subtitle removal.
 - File uploads and asset registration, and available credit balance queries.
 - Existing backend text tasks, resumable batches, contract-based artifact saving, model JSON repair review, and compatible video assembly.

@@ -214,21 +214,23 @@ await generateAudio({
   imageUrls: ['https://example.com/character.png'],
   wait: true,
 });
-await generateAudio({ projectCode, kind: 'single', voiceName, text, wait: true });
-await generateAudio({ projectCode, kind: 'clone-direct', voiceUrl, cloneName, voicePrefix, text, language: 'zh', wait: true });
+await generateAudio({ projectCode, text, durationSeconds: 5, wait: true });
+await generateAudio({ projectCode, model: 'seed_audio', voiceUrl, text, durationSeconds: 5, language: 'zh', wait: true });
 ```
 
 ```bash
 node scripts/cli/audio-generate.js --project-code <project-name> --kind seed-audio --prompt "参考音频，讲话内容是：王林，你可想出去历练" --duration-seconds 5 --audio-url <url> --wait
-node scripts/cli/audio-generate.js --project-code <project-name> --kind single --voice-platform <platform> --text "..." --wait
-node scripts/cli/audio-generate.js --project-code <project-name> --kind clone-direct --voice-url <url> --clone-name Narrator --voice-prefix narrator --text "..." --language zh --wait
+node scripts/cli/audio-generate.js --project-code <project-name> --model seed_audio --text "..." --duration-seconds 5 --wait
+node scripts/cli/audio-generate.js --project-code <project-name> --model seed_audio --voice-url <url> --text "..." --duration-seconds 5 --language zh --wait
 ```
 
-`kind=seed-audio` 是独立的多模态音频生成任务。service 会在运行时按当前会员区域自动路由；支持只传 prompt，也支持通过 `--image-url` 或 `--audio-url` 添加参考素材。输出优先读取 `resultData.resultUrl`，并将 MP3 归一为音频产物。
+普通音频生成和声音克隆（参考音频生成）默认使用 `seed_audio`。CLI kind 为 `seed-audio`（兼容 `seed_audio`），也可显式传 `--model seed_audio`。service 会按当前会员区域自动路由；支持只传 prompt，或把 `--text` 转为包含准确口播稿的 prompt。通过 `--image-url` / `--audio-url` 添加参考素材；`--voice-url` 会合并到 `audioUrls`。输出优先读取 `resultData.resultUrl`，并将 MP3 归一为音频产物。
 
-音色列表放在 `references/voice_<platform>.json`，格式见 [`voice-catalog-format.md`](./voice-catalog-format.md)。用户指定音色时传 `--voice-id`；未指定时会从该平台文件中自动推荐默认音色，并把表中的 `voiceId` 传给任务。
+价格为 **5 积分/秒，即人民币 0.02 元/秒**。成本按目标生成时长估算，不按调用次数估算；例如 5 秒为 25 积分、0.10 元。默认目标时长为 5 秒，长稿需分段并确认时长边界，不能假定单次任务支持任意长度。参考声音须获得授权；此模式不保证返回可复用的音色 ID。
 
-`kind=clone-direct` 对应 Worker 的 `qwencosy_clone_direct`，一次 TTS 任务内完成临时音色克隆和合成；不读取本地音色目录，也不走 `kind=clone` 的两步任务链。
+只有显式选择 `--kind single` / `--kind preview` 时才使用音色目录。音色列表放在 `references/voice_<platform>.json`，格式见 [`voice-catalog-format.md`](./voice-catalog-format.md)。传 `--voice-platform` 和可选 `--voice-id`；未指定 ID 时从该平台推荐默认音色。Seed Audio 不使用目录音色 ID，`--voice-name` 仅作为声音描述。
+
+旧服务 `kind=clone-direct` 对应 Worker 的 `qwencosy_clone_direct`，仅在用户显式选择时使用（可选择 CosyVoice 子模型），不作为默认克隆入口。旧 `kind=clone` 两步任务链也仅显式调用。
 
 详见 [`model-catalog.md#音频--tts`](./model-catalog.md#音频--tts)。
 

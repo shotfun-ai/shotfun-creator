@@ -4,6 +4,7 @@
 - Source: `shotfun-claw-client/agent-skills/shotfun-core`.
 - Source repository commit: `7ab5adecee902aa2c4eebd6aeee865a09ba42c05` (clean source directory).
 - Registry version: `2026.08.24.1`.
+- Local policy update: `2026.09.28.1`, using Seed Audio by default for audio and reference-audio generation; maintainer-confirmed pricing is 5 credits/second (CNY 0.02/second).
 
 ## Included
 

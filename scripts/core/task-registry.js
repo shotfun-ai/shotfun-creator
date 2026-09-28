@@ -1,4 +1,4 @@
-export const REGISTRY_VERSION = '2026.08.24.1'
+export const REGISTRY_VERSION = '2026.09.28.1'
 
 /**
  * ShotFun 任务注册表。
@@ -32,6 +32,14 @@ const AUDIO_CLONE_DIRECT_PRICE = Object.freeze({
   priceTier: 'low',
   unit: 'per_second',
   display: '2 credits/秒',
+  verified: true,
+})
+
+const SEED_AUDIO_PRICE = Object.freeze({
+  credits: 5,
+  priceTier: 'low',
+  unit: 'per_second',
+  display: '5积分/秒（0.02元/秒）',
   verified: true,
 })
 
@@ -864,14 +872,14 @@ const TASK_DEFINITIONS = Object.freeze([
       CN: 'agent_seed_audio_cn',
       EN: 'agent_seed_audio_cn',
     },
-    price: PRICE_UNKNOWN,
+    price: SEED_AUDIO_PRICE,
     taxonomy: { primary: '音频生成', secondary: '多模态参考音频生成' },
     selection: {
       recommendationScore: 9,
       scenarios: ['文本生成音频', '参考图生成语音', '参考音频生成语音'],
-      highlights: ['支持文本、图片和音频参考输入', '单任务直接返回 MP3 音频'],
-      tradeoffs: ['价格和时长边界待后端配置确认'],
-      tags: ['audio', 'seed_audio', 'text_to_audio', 'reference_image', 'reference_audio', 'multimodal'],
+      highlights: ['默认音频生成和参考音频生成模型', '支持文本、图片和音频参考输入', '单任务直接返回 MP3 音频'],
+      tradeoffs: ['生成时长边界待后端配置确认；长稿先分段并确认目标时长'],
+      tags: ['audio', 'seed_audio', 'default', 'text_to_audio', 'reference_image', 'reference_audio', 'multimodal'],
     },
     supports: {
       textPrompt: true,
@@ -896,7 +904,7 @@ const TASK_DEFINITIONS = Object.freeze([
       recommendationScore: 7,
       scenarios: ['单段文本转语音'],
       highlights: ['使用已选音色生成单条语音'],
-      tradeoffs: ['常规 TTS 优先用这个'],
+      tradeoffs: ['仅在明确指定目录音色或选择 single 时使用；默认生成用 Seed Audio'],
       tags: ['audio', 'tts', 'minimax'],
     },
     recommendedFor: ['single text-to-speech generation'],
@@ -933,8 +941,8 @@ const TASK_DEFINITIONS = Object.freeze([
     selection: {
       recommendationScore: 8,
       scenarios: ['克隆音色并直接生成语音'],
-      highlights: ['单次提交，由后端完成临时音色克隆和语音合成', '默认模型 cosyvoice-v3-plus'],
-      tradeoffs: ['适合一次性克隆生成'],
+      highlights: ['单次提交，由后端完成临时音色克隆和语音合成', '显式 clone-direct 模式的默认子模型 cosyvoice-v3-plus'],
+      tradeoffs: ['仅在明确选择旧克隆服务时使用；默认参考音频生成用 Seed Audio'],
       tags: ['audio', 'voice_clone', 'clone_direct', 'qwen_cosyvoice'],
     },
     recommendedFor: ['one-step voice cloning text-to-speech generation'],
@@ -1091,7 +1099,8 @@ export function listTaskDefinitions(filters = {}) {
  * 将 CLI 使用的 category + preset key 解析为完整任务定义。
  */
 export function resolveTaskPreset(category, key, options = {}) {
-  const task = BY_CATEGORY_AND_KEY.get(`${category}:${key}`)
+  const resolvedKey = category === 'audio' && key === 'seed_audio' ? 'seed-audio' : key
+  const task = BY_CATEGORY_AND_KEY.get(`${category}:${resolvedKey}`)
   if (!task) throw new Error(`Unknown ShotFun ${category} preset: ${key}`)
   return resolveTaskCodeByRegion(clone(task), options.region)
 }

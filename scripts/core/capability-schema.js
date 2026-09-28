@@ -398,8 +398,8 @@ export const CAPABILITY_SCHEMA = {
     schemaMode: "sso",
 
     scenarios: [
-      "Seed Audio 文本 / 参考图 / 参考音频生成 (seed-audio)",
-      "TTS 单音频生成 (single)",
+      "默认 Seed Audio 文本 / 参考图 / 参考音频生成 (seed-audio / seed_audio)",
+      "显式选择的音色目录 TTS (single)",
       "声音克隆后生成语音 (clone)",
       "克隆音色并直接生成语音 (clone-direct)",
       "按平台读取 references/voice_<platform>.json 自动选择 voice_id",
@@ -415,15 +415,15 @@ export const CAPABILITY_SCHEMA = {
     inputs: {
       kind: {
         type: "enum",
-        default: "single",
+        default: "seed-audio",
         cli: "--kind",
         enumFromCategory: "audio",
-        desc: "seed-audio / single / clone / clone-direct / preview / list / task",
+        desc: "默认 seed-audio（别名 seed_audio）；single / clone / clone-direct 等旧服务需显式选择",
       },
       prompt: {
         type: "string",
         cli: "--prompt",
-        desc: "Seed Audio 音频描述、角色设定和需要说出的内容",
+        desc: "Seed Audio 音频描述、角色设定和需要说出的内容；service 支持从 text 构造",
         conditional: { requiredWhen: { kind: ["seed-audio"] } },
       },
       durationSeconds: {
@@ -455,7 +455,7 @@ export const CAPABILITY_SCHEMA = {
       voiceName: {
         type: "string",
         cli: "--voice-name",
-        desc: "音色名；传 --voice-platform 时会从 references/voice_<platform>.json 查找对应 voice_id",
+        desc: "Seed Audio 的声音描述；显式选择 single 和 voice-platform 时作为目录音色名",
       },
       voiceId: {
         type: "string",
@@ -470,7 +470,7 @@ export const CAPABILITY_SCHEMA = {
       text: {
         type: "string",
         cli: "--text",
-        desc: "待合成文本",
+        desc: "待合成文本；默认 Seed Audio 将它写入 prompt，不需要指定音色",
         conditional: {
           requiredWhen: { kind: ["single", "clone", "clone-direct", "task"] },
         },
@@ -478,7 +478,7 @@ export const CAPABILITY_SCHEMA = {
       voiceUrl: {
         type: "string",
         cli: "--voice-url",
-        desc: "用于声音克隆的音频 URL；kind=clone / clone-direct 时必填",
+        desc: "参考音频 URL；默认 Seed Audio 合并到 audioUrls；显式 clone / clone-direct 时必填",
         conditional: { requiredWhen: { kind: ["clone", "clone-direct"] } },
       },
       cloneName: {
@@ -494,7 +494,7 @@ export const CAPABILITY_SCHEMA = {
       model: {
         type: "string",
         cli: "--model",
-        desc: "clone-direct 使用的 Qwen-CosyVoice 合成模型，如 cosyvoice-v3-flash",
+        desc: "默认模型 seed_audio（兼容 seed-audio）；显式 clone-direct 可选 cosyvoice-v3-flash 等",
       },
       cloneTaskCode: {
         type: "string",

@@ -61,11 +61,11 @@ export function estimateCost(steps = []) {
     const explicitTotalDurationSeconds = optionalNonNegativeNumber(step.totalDurationSeconds);
     let totalDurationSeconds = null;
     let billableQuantity = count;
-    if (task.category === 'video' && priceUnit === 'per_second') {
+    if (['video', 'audio'].includes(task.category) && priceUnit === 'per_second') {
       totalDurationSeconds = explicitTotalDurationSeconds ?? (durationSeconds === null ? null : durationSeconds * count);
       if (totalDurationSeconds === null || totalDurationSeconds <= 0) {
         throw new Error(
-          `Video cost estimate for ${step.registryId} requires durationSeconds or totalDurationSeconds.`,
+          `Media cost estimate for ${step.registryId} requires durationSeconds or totalDurationSeconds.`,
         );
       }
       billableQuantity = totalDurationSeconds;

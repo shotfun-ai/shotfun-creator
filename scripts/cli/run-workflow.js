@@ -70,8 +70,8 @@ News broadcast video options:
   --visual-aspect-ratio <r>    Story visual aspect ratio. Default: 3:4.
   --visual-resolution <value>  Story visual resolution. Default: 2K.
   --visual-timeout-ms <n>      Story visual task wait timeout. Default: 300000.
-  --voice-platform <name>     Voice catalog platform. Default: minimax.
-  --voice-name <name>         Voice catalog display name. Default: 播报男声.
+  --voice-platform <name>     Explicit catalog TTS platform; otherwise audio defaults to Seed Audio.
+  --voice-name <name>         Seed Audio voice description, or explicit catalog voice name. Default: 播报男声.
   --voice-id <id>             Exact voice id from the catalog.
   --width <n>                 Composition width. Default: 1080.
   --height <n>                Composition height. Default: 1920.

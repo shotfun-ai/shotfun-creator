@@ -69,7 +69,7 @@ describe('task registry', () => {
   it('resolves image models from the single registry source', () => {
     const preset = resolveTaskPreset('image', 'nano2');
 
-    assert.equal(REGISTRY_VERSION, '2026.08.24.1');
+    assert.equal(REGISTRY_VERSION, '2026.09.28.1');
     assert.equal(preset.id, 'image.nano2');
     assert.equal(preset.taskCode, 'agent_ti2i_nano2_cheap');
     assert.equal(preset.price.credits, 60);
@@ -168,7 +168,7 @@ describe('task registry', () => {
     const cn = resolveTaskPreset('video', 'wanx-3.0', { region: 'CN' });
     const en = resolveTaskPreset('video', 'wanx-3.0', { region: 'EN' });
 
-    assert.equal(REGISTRY_VERSION, '2026.08.24.1');
+    assert.equal(REGISTRY_VERSION, '2026.09.28.1');
     assert.equal(cn.id, 'video.wanx_3_0');
     assert.equal(cn.taskCode, 'agent_r2v_bailian_wan_30_en');
     assert.equal(en.taskCode, 'agent_r2v_bailian_wan_30_cn');
@@ -275,6 +275,11 @@ describe('task registry', () => {
     const en = resolveTaskPreset('audio', 'seed-audio', { region: 'EN' });
 
     assert.equal(cn.id, 'audio.seed_audio');
+    assert.equal(resolveTaskPreset('audio', 'seed_audio').id, cn.id);
+    assert.equal(cn.price.credits, 5);
+    assert.equal(cn.price.unit, 'per_second');
+    assert.equal(cn.price.verified, true);
+    assert.match(cn.price.display, /0.02元\/秒/);
     assert.equal(cn.taskCode, 'agent_seed_audio_cn');
     assert.equal(en.taskCode, 'agent_seed_audio_cn');
     assert.deepEqual(cn.inputDefaults, { durationSeconds: 5 });

@@ -4,7 +4,7 @@
 
 # ShotFun Model Catalog
 
-Registry version: `2026.08.24.1`
+Registry version: `2026.09.28.1`
 
 AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一节，覆盖：
 适用场景 → 不适用场景 → 模型决策表 → 入参规范 → 出参 → 失败处理。
@@ -220,8 +220,8 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 
 ### 适用场景
 
-- Seed Audio 文本 / 参考图 / 参考音频生成 (seed-audio)
-- TTS 单音频生成 (single)
+- 默认 Seed Audio 文本 / 参考图 / 参考音频生成 (seed-audio / seed_audio)
+- 显式选择的音色目录 TTS (single)
 - 声音克隆后生成语音 (clone)
 - 克隆音色并直接生成语音 (clone-direct)
 - 按平台读取 references/voice_<platform>.json 自动选择 voice_id
@@ -234,10 +234,10 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 
 | key | 价格 (credits) | priceTier | 推荐分 | 适用场景 | 能力 / 约束 | 亮点 | 取舍 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `seed-audio` | 0 (unverified) | `unverified` | 9 | 文本生成音频 / 参考图生成语音 / 参考音频生成语音 | 参考图 / 参考音频 / direct URL | 支持文本、图片和音频参考输入 / 单任务直接返回 MP3 音频 | 价格和时长边界待后端配置确认 |
+| `seed-audio` | 5积分/秒（0.02元/秒） | `low` | 9 | 文本生成音频 / 参考图生成语音 / 参考音频生成语音 | 参考图 / 参考音频 / direct URL | 默认音频生成和参考音频生成模型 / 支持文本、图片和音频参考输入 / 单任务直接返回 MP3 音频 | 生成时长边界待后端配置确认；长稿先分段并确认目标时长 |
 | `clone` | 0 (unverified) | `unverified` | 8 | clone a voice from audio URL and generate speech | — | 先克隆音色，再用克隆 voiceId 合成目标文本 | — |
-| `clone-direct` | 2 credits/秒 | `low` | 8 | 克隆音色并直接生成语音 | — | 单次提交，由后端完成临时音色克隆和语音合成 / 默认模型 cosyvoice-v3-plus | 适合一次性克隆生成 |
-| `single` | 3 credits/秒 | `low` | 7 | 单段文本转语音 | — | 使用已选音色生成单条语音 | 常规 TTS 优先用这个 |
+| `clone-direct` | 2 credits/秒 | `low` | 8 | 克隆音色并直接生成语音 | — | 单次提交，由后端完成临时音色克隆和语音合成 / 显式 clone-direct 模式的默认子模型 cosyvoice-v3-plus | 仅在明确选择旧克隆服务时使用；默认参考音频生成用 Seed Audio |
+| `single` | 3 credits/秒 | `low` | 7 | 单段文本转语音 | — | 使用已选音色生成单条语音 | 仅在明确指定目录音色或选择 single 时使用；默认生成用 Seed Audio |
 | `preview` | 3 credits/秒 | `low` | 7 | 音色试听 / 生成短预览 | — | 低成本确认音色是否合适 | 不适合长文本正式成片 |
 | `list` | 3 credits/秒 | `low` | 7 | 查询可用音色列表 | — | 获取后续 TTS 可用的 voice 信息 | 只做音色发现，不生成最终音频 |
 | `task` | 3 credits/秒 | `low` | 7 | 脚本级语音生成任务 | — | 面向脚本/分镜流程的语音生成 | 适合流程化生成，不是简单试听 |
@@ -246,20 +246,20 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 
 | 字段 | 必填 | 类型 | 默认值 | CLI flag | 说明 |
 | --- | --- | --- | --- | --- | --- |
-| `kind` | — | enum<seed-audio\|single\|clone\|clone-direct\|preview\|list\|task> | `"single"` | `--kind` | seed-audio / single / clone / clone-direct / preview / list / task |
-| `prompt` | 条件 (kind∈[seed-audio]) | string | — | `--prompt` | Seed Audio 音频描述、角色设定和需要说出的内容 |
+| `kind` | — | enum<seed-audio\|single\|clone\|clone-direct\|preview\|list\|task> | `"seed-audio"` | `--kind` | 默认 seed-audio（别名 seed_audio）；single / clone / clone-direct 等旧服务需显式选择 |
+| `prompt` | 条件 (kind∈[seed-audio]) | string | — | `--prompt` | Seed Audio 音频描述、角色设定和需要说出的内容；service 支持从 text 构造 |
 | `durationSeconds` | — | number | — | `--duration-seconds` | Seed Audio 目标时长（秒）；未传时使用模型默认值 5 |
 | `imageUrls` | — | string[] | `[]` | `--image-url`<br>repeatable | Seed Audio 参考图片 URL，可重复 |
 | `videoUrls` | — | string[] | `[]` | `--video-url`<br>repeatable | Seed Audio 后端兼容的参考视频 URL，可重复；当前模型能力未单独确认 |
 | `audioUrls` | — | string[] | `[]` | `--audio-url`<br>repeatable | Seed Audio 参考音频 URL，可重复 |
-| `voiceName` | — | string | — | `--voice-name` | 音色名；传 --voice-platform 时会从 references/voice_<platform>.json 查找对应 voice_id |
+| `voiceName` | — | string | — | `--voice-name` | Seed Audio 的声音描述；显式选择 single 和 voice-platform 时作为目录音色名 |
 | `voiceId` | — | string | — | `--voice-id` | 音色 ID；提交后端时写入 voiceName 字段 |
 | `voicePlatform` | — | string | — | `--voice-platform` | 音色平台，对应 references/voice_<platform>.json |
-| `text` | 条件 (kind∈[single,clone,clone-direct,task]) | string | — | `--text` | 待合成文本 |
-| `voiceUrl` | 条件 (kind∈[clone,clone-direct]) | string | — | `--voice-url` | 用于声音克隆的音频 URL；kind=clone / clone-direct 时必填 |
+| `text` | 条件 (kind∈[single,clone,clone-direct,task]) | string | — | `--text` | 待合成文本；默认 Seed Audio 将它写入 prompt，不需要指定音色 |
+| `voiceUrl` | 条件 (kind∈[clone,clone-direct]) | string | — | `--voice-url` | 参考音频 URL；默认 Seed Audio 合并到 audioUrls；显式 clone / clone-direct 时必填 |
 | `cloneName` | — | string | — | `--clone-name` | 克隆音色名称，可选 |
 | `voicePrefix` | — | string | — | `--voice-prefix` | clone-direct 克隆音色前缀；未传时 Worker 可回退 voiceName |
-| `model` | — | string | — | `--model` | clone-direct 使用的 Qwen-CosyVoice 合成模型，如 cosyvoice-v3-flash |
+| `model` | — | string | — | `--model` | 默认模型 seed_audio（兼容 seed-audio）；显式 clone-direct 可选 cosyvoice-v3-flash 等 |
 | `cloneTaskCode` | — | string | — | `--clone-task-code` | 覆盖声音克隆 taskCode；默认 agent_tts_clone |
 | `ttsTaskCode` | — | string | — | `--tts-task-code` | 覆盖克隆后 TTS taskCode；默认 agent_tts_minimax |
 | `characterName` | — | string | `""` | `--character-name` | 关联角色名 |

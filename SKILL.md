@@ -98,12 +98,13 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 | 一句话同时生图和生视频 | `references/model-catalog.md#单镜头工作流` | `node scripts/cli/one-shot.js ...` |
 | 生成或编辑图片 | `references/model-catalog.md#图片生成` | `node scripts/cli/image-generate.js ...` |
 | 将图片转成视频 | `references/model-catalog.md#视频生成图生视频` | `node scripts/cli/video-generate.js ...` |
-| 生成 TTS 或试听音色 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js ...` |
+| 生成语音或多模态音频 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js ...`；默认模型 `seed_audio` |
+| 试听或使用目录音色 | `references/model-catalog.md#音频--tts` | 显式选择 `--kind preview` / `--kind single` 和目录音色 |
 | 视频去字幕 | `references/model-catalog.md#视频处理` | `node scripts/cli/video-process.js --operation subtitle-remove ...`；超分暂不支持 |
 | 视频内容理解 / 多模态分析 | `references/model-catalog.md#视频分析` | `node scripts/cli/video-analyze.js ...` |
 | 音频或视频转录 / ASR | `references/model-catalog.md#语音识别--asr` | `node scripts/cli/asr-transcribe.js ...` |
 | 生成字幕并烧录到视频 | `references/model-catalog.md#字幕生成` | `node scripts/cli/run-workflow.js --workflow video-subtitle ...` |
-| 克隆参考声音并生成语音 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js --kind clone-direct ...`；必须有声音授权 |
+| 克隆参考声音 / 参考音频生成语音 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js --model seed_audio --voice-url <url> --text "..." ...`；必须有声音授权 |
 | 查询可用积分余额 | `references/calling-conventions.md#余额查询` | `node scripts/cli/account-balance.js` |
 | 批量执行同一种原子能力 | `references/calling-conventions.md#批量执行` | `node scripts/cli/batch-run.js --capability <id> --items <json-file> ...` |
 | 调用已有后端文本任务 | `references/calling-conventions.md#文本任务` | `scripts/services/chat-task-service.js` 的 `runChatTask()`；必须提供实际 taskCode |
@@ -183,7 +184,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 
 ### 5. 例外
 
-- 音频、视频处理、素材管理这几类 category 没有"挑模型"的语义（key 就是 kind/operation/action），按用户意图直接选对应 `--kind` / `--operation` / `--action` 即可，不需要复述。
+- 音频默认使用 `seed_audio`（CLI kind 为 `seed-audio`），包括普通音频生成和参考音频生成；不默认使用 MiniMax 或 CosyVoice。仅用户明确选择目录音色或旧服务时使用 `single` / `preview` / `clone` / `clone-direct`。视频处理、素材管理按用户意图选择对应 `--operation` / `--action` 即可。
 - 单镜头工作流的图片和视频步骤由当前 registry 与任务约束共同选择；查看 dry-run 的 `modelSelection`，不沿用旧别名或旧价格。
 
 ## 当前可用的任务生成能力
@@ -200,7 +201,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 - 通过 `video-analyze.js` 分析视频，支持本地代理和长视频分段。
 - 通过 `asr-transcribe.js` 转录音频或视频。
 - 通过 `run-workflow.js --workflow video-subtitle` 执行 ASR、生成 SRT 和字幕烧录。
-- 通过 `audio-generate.js --kind clone-direct` 一次完成临时音色克隆和语音合成。
+- 通过 `audio-generate.js --model seed_audio --voice-url <url>` 执行参考音频生成；`clone-direct` 仅作为显式选择的旧服务保留。
 - 通过 `account-balance.js` 查询 OpenAPI 可用积分；查询失败不等于余额不足。
 - 通过 `batch-run.js` 批量调用 schema 中可批处理的服务，保留失败项和恢复信息。
 - 通过 `chat-task-service.js` 调用已知后端文本任务，使用 UTF-8 base64 的 `userMessage` 协议。
@@ -341,31 +342,34 @@ node {baseDir}/scripts/cli/video-generate.js \
 
 ### 语音 / 音频
 
-音色按平台从 `references/voice_<platform>.json` 读取；格式见 `references/voice-catalog-format.md`。用户指定 `--voice-id` / `--voice-name` 时精确查找，未指定时自动使用该平台默认音色，并把表中的 `voiceId` 写入任务参数。
+普通音频生成和声音克隆（参考音频生成）默认都用 `seed_audio`。可传 `--prompt` 描述声音，也可用 `--text` 提供准确口播稿；参考声音通过 `--audio-url` 或 `--voice-url` 传入，不需要目录音色 ID。
+
+价格为 **5 积分/秒（人民币 0.02 元/秒）**，例如 10 秒为 50 积分、0.20 元。先确认目标时长再估算费用；未传 `--duration-seconds` 时默认 5 秒，长稿先分段并确认模型支持的时长，不把整篇稿件塞进默认 5 秒任务。参考音频必须获得声音授权，Seed Audio 不承诺生成可复用的 `voiceId`。
 
 ```bash
 node {baseDir}/scripts/cli/audio-generate.js \
   --project-code <project-name> \
-  --kind single \
-  --voice-platform <platform> \
+  --model seed_audio \
+  --duration-seconds 5 \
   --text "你好，这是语音生成测试。" \
   --wait \
   --agent-output
 ```
 
-声音克隆后生成语音：
+参考声音生成语音：
 
 ```bash
 node {baseDir}/scripts/cli/audio-generate.js \
   --project-code <project-name> \
-  --kind clone-direct \
+  --model seed_audio \
   --voice-url "https://example.com/voice.mp3" \
-  --clone-name Narrator \
-  --voice-prefix narrator \
+  --duration-seconds 5 \
   --text "你好，这是克隆音色后的语音生成测试。" \
   --wait \
   --agent-output
 ```
+
+只有用户明确需要目录音色时才使用 `--kind single --voice-platform <platform>`；音色目录见 `references/voice_<platform>.json` 和 `references/voice-catalog-format.md`。旧克隆流程仍可显式选择 `--kind clone` 或 `--kind clone-direct`，不作为默认入口。
 
 ### 视频处理
 
