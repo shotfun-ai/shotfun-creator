@@ -11,10 +11,10 @@ import { buildInputParams } from './input-params.js';
 /**
  * 视频处理服务。
  *
- * 支持超分、字幕擦除等后处理任务。
+ * 支持超分和字幕擦除等后处理任务。
  * 入参 schema 见 capability-schema.js#video-processing。
  */
-export const SERVICE_VERSION = '2026.05.14';
+export const SERVICE_VERSION = '2026.05.27';
 
 /**
  * 生成或规划视频处理任务。
@@ -35,7 +35,7 @@ export async function processVideo(options, deps = {}) {
   const url = uploadedUrl || normalized.videoUrl;
   if (!url) throw new ShotFunOpenApiError('Missing --video-url or --video-file.');
 
-  const inputParams = buildInputParams('video-process', {
+  const inputParams = buildVideoProcessInputParams({
     url,
     durationSeconds: normalized.durationSeconds,
     input: normalized.input,
@@ -54,5 +54,13 @@ export async function processVideo(options, deps = {}) {
       ...(uploadedUrl ? { uploadedVideoUrl: uploadedUrl } : {}),
       ...(normalized.uploads ? { uploads: normalized.uploads } : {}),
     },
+  });
+}
+
+function buildVideoProcessInputParams(options) {
+  return buildInputParams('video-process', {
+    url: options.url,
+    durationSeconds: options.durationSeconds,
+    input: options.input,
   });
 }

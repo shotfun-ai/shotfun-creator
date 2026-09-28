@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadRuntimeEnvironment } from './env-loader.js';
+import { runWithGlobalConcurrencyPermit } from './global-concurrency.js';
 
 /**
  * ShotFun OpenAPI 的低层 HTTP 客户端。
@@ -13,6 +14,7 @@ import { loadRuntimeEnvironment } from './env-loader.js';
 const SHOTFUN_BASE_URL = 'https://open.shotfun.cn';
 const SUCCESS_STATUSES = new Set(['success', 'succeeded', 'completed', 'done']);
 const FAILURE_STATUSES = new Set(['failed', 'failure', 'error', 'cancelled', 'canceled', 'timeout']);
+const TASK_RESULT_MAX_RETRIES = 3;
 
 export class ShotFunOpenApiError extends Error {
   constructor(message, details = undefined) {
@@ -30,42 +32,54 @@ export class ShotFunOpenApiClient {
     loadRuntimeEnvironment();
     this.baseUrl = trimTrailingSlash(SHOTFUN_BASE_URL);
     this.apiKey = options.apiKey || process.env.SHOTFUN_API_KEY;
-    this.timeoutMs = Number(options.timeoutMs || process.env.SHOTFUN_TIMEOUT_MS || 300_000);
+    this.timeoutMs = Number(options.timeoutMs || process.env.SHOTFUN_TIMEOUT_MS || 1_200_000);
     this.pollIntervalMs = Number(options.pollIntervalMs || process.env.SHOTFUN_POLL_INTERVAL_MS || 3_000);
     this.maxRetries = Number(options.maxRetries || 2);
 
     if (!this.apiKey) {
-      throw new ShotFunOpenApiError('Missing SHOTFUN_API_KEY. Get an API Key from https://shotfun.cn/agent and save it to .env.local as SHOTFUN_API_KEY=<key>.');
+      throw new ShotFunOpenApiError('Missing SHOTFUN_API_KEY. Get an API Key from https://shotfun.cn/dashboard/api-keys and save it to .env.local as SHOTFUN_API_KEY=<key>.');
     }
   }
 
   /**
    * 创建一个 ShotFun 任务。
    */
-  async createTask({ projectCode, taskCode, inputParams }) {
+  async createTask({ projectCode, taskCode, inputParams, clientRequestId }) {
     if (!projectCode) throw new ShotFunOpenApiError('createTask requires projectCode.');
     if (!taskCode) throw new ShotFunOpenApiError('createTask requires taskCode.');
     if (!inputParams || typeof inputParams !== 'object' || Array.isArray(inputParams)) {
       throw new ShotFunOpenApiError('createTask requires inputParams object.');
     }
 
-    return await this.requestJson('POST', '/open-api/v1/task/create', {
-      projectCode,
-      taskCode,
-      inputParams,
-    });
+    return await runWithGlobalConcurrencyPermit(async () =>
+      this.requestJson('POST', '/open-api/v1/task/create', {
+        projectCode,
+        taskCode,
+        inputParams,
+        ...(clientRequestId ? { clientRequestId } : {}),
+      }),
+    );
   }
 
   /**
    * 创建任务并轮询到终态，适合 CLI 的 --wait 模式。
    */
   async createTaskAndWait(taskRequest, waitOptions = {}) {
-    const createdTask = await this.createTask(taskRequest);
-    const taskNo = extractTaskNo(createdTask);
-    if (!taskNo) {
-      throw new ShotFunOpenApiError('Task create response did not include taskNo.', createdTask);
-    }
-    return await this.waitForTask(taskNo, waitOptions);
+    return await runWithGlobalConcurrencyPermit(async () => {
+      const createdTask = await this.createTask(taskRequest);
+      const taskNo = extractTaskNo(createdTask);
+      if (!taskNo) {
+        throw new ShotFunOpenApiError('Task create response did not include taskNo.', createdTask);
+      }
+      try {
+        return await this.waitForTask(taskNo, waitOptions);
+      } catch (error) {
+        if (error instanceof ShotFunOpenApiError) {
+          error.details = withTaskNoDetails(error.details, taskNo);
+        }
+        throw error;
+      }
+    });
   }
 
   /**
@@ -73,7 +87,12 @@ export class ShotFunOpenApiClient {
    */
   async queryTask(taskNo) {
     if (!taskNo) throw new ShotFunOpenApiError('queryTask requires taskNo.');
-    return await this.requestJson('GET', `/open-api/v1/task/query/${encodeURIComponent(taskNo)}`);
+    return await this.requestJson(
+      'GET',
+      `/open-api/v1/task/query/${encodeURIComponent(taskNo)}`,
+      undefined,
+      TASK_RESULT_MAX_RETRIES,
+    );
   }
 
   /**
@@ -128,7 +147,7 @@ export class ShotFunOpenApiClient {
   /**
    * 发送 JSON 请求并解包 ShotFun 标准响应。
    */
-  async requestJson(method, endpoint, payload = undefined) {
+  async requestJson(method, endpoint, payload = undefined, maxRetries = this.maxRetries) {
     const headers = this.buildHeaders({
       Accept: 'application/json',
     });
@@ -147,7 +166,7 @@ export class ShotFunOpenApiClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       return unwrapShotFunResponse(await parseJsonResponse(response));
-    });
+    }, maxRetries);
   }
 
   /**
@@ -187,19 +206,28 @@ export class ShotFunOpenApiClient {
   /**
    * 对网络错误、超时和 429/5xx 响应做有限指数退避重试。
    */
-  async withRetry(fn) {
-    let lastError;
-    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
-      try {
-        return await fn();
-      } catch (error) {
-        lastError = error;
-        if (attempt === this.maxRetries || !isRetryableError(error)) break;
-        await sleep(500 * 2 ** attempt);
-      }
-    }
-    throw lastError;
+  async withRetry(fn, maxRetries = this.maxRetries) {
+    return await retryWithBackoff(fn, maxRetries);
   }
+}
+
+/**
+ * 下载任务结果文件。网络错误、超时和 429/5xx 最多额外重试三次。
+ */
+export async function fetchTaskResultFile(url, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  return await fetchTaskResult(url, fetchImpl, async (response) => ({
+    bytes: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers?.get?.('content-type') || '',
+  }));
+}
+
+/**
+ * 下载任务结果文本。网络错误、超时和 429/5xx 最多额外重试三次。
+ */
+export async function fetchTaskResultText(url, options = {}) {
+  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  return await fetchTaskResult(url, fetchImpl, async (response) => await response.text());
 }
 
 /**
@@ -282,11 +310,18 @@ export function extractAssetRefs(task) {
  * 从资产组创建响应中提取 groupId，兼容不同字段名。
  */
 export function extractGroupId(task) {
-  const candidates = findValuesByKey(task, ['groupId', 'assetGroupId', 'id']);
-  for (const candidate of candidates) {
-    if (Number.isInteger(candidate)) return candidate;
-    if (typeof candidate === 'string' && /^\d+$/.test(candidate)) return Number(candidate);
+  const directCandidates = findValuesByKey(task, ['groupId', 'assetGroupId']);
+  for (const candidate of directCandidates) {
+    const groupId = normalizeGroupId(candidate, { allowAnyString: true });
+    if (groupId !== undefined) return groupId;
   }
+
+  const idCandidates = findValuesByKey(task, ['id']);
+  for (const candidate of idCandidates) {
+    const groupId = normalizeGroupId(candidate, { allowAnyString: false });
+    if (groupId !== undefined) return groupId;
+  }
+
   return undefined;
 }
 
@@ -310,6 +345,33 @@ async function parseJsonResponse(response) {
   }
 
   return payload;
+}
+
+async function fetchTaskResult(url, fetchImpl, readBody) {
+  return await retryWithBackoff(async () => {
+    const response = await fetchImpl(url);
+    if (!response.ok) {
+      throw new ShotFunOpenApiError(
+        `Failed to download task result: ${response.status} ${response.statusText}`,
+        { url, status: response.status },
+      );
+    }
+    return await readBody(response);
+  }, TASK_RESULT_MAX_RETRIES);
+}
+
+async function retryWithBackoff(fn, maxRetries) {
+  let lastError;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (attempt === maxRetries || !isRetryableError(error)) break;
+      await sleep(500 * 2 ** attempt);
+    }
+  }
+  throw lastError;
 }
 
 function collectUrls(value, urls) {
@@ -364,6 +426,17 @@ function findValuesByKey(value, keys) {
   return matches;
 }
 
+function normalizeGroupId(value, { allowAnyString }) {
+  if (Number.isInteger(value)) return value;
+  if (typeof value !== 'string') return undefined;
+
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  if (allowAnyString || /^group[-_][A-Za-z0-9_-]+$/.test(trimmed)) return trimmed;
+  return undefined;
+}
+
 function normalizeFilePath(filePath) {
   if (filePath instanceof URL) {
     return {
@@ -383,6 +456,14 @@ function isRetryableError(error) {
   if (!(error instanceof ShotFunOpenApiError)) return true;
   const status = Number(error.details?.status);
   return status === 429 || (status >= 500 && status < 600);
+}
+
+function withTaskNoDetails(details, taskNo) {
+  if (!taskNo || extractTaskNo(details)) return details;
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    return { ...details, taskNo };
+  }
+  return { taskNo, details };
 }
 
 function firstString(...values) {

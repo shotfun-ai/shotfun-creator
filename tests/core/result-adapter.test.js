@@ -68,6 +68,35 @@ describe('result adapter', () => {
     assert.deepEqual(output.artifacts.map((artifact) => artifact.kind), ['video', 'image']);
   });
 
+  it('uses Seed Audio resultUrl as an audio artifact even when videoUrl mirrors the MP3', () => {
+    const audioUrl = 'https://cdn.example.com/generated.mp3';
+    const output = adaptTaskResult({
+      resultData: {
+        success: true,
+        error: null,
+        consumeAmount: '2.83',
+        resultUrl: audioUrl,
+        videoUrl: audioUrl,
+        rawResponse: {
+          duration: 2.83,
+          originalDuration: 2.83,
+          filePath: audioUrl,
+        },
+      },
+    });
+
+    assert.deepEqual(output.resultUrls, [audioUrl]);
+    assert.deepEqual(output.result, {
+      type: 'audio',
+      urls: [audioUrl],
+      success: true,
+      consumeAmount: '2.83',
+      duration: 2.83,
+      originalDuration: 2.83,
+    });
+    assert.deepEqual(output.artifacts, [{ kind: 'audio', name: 'audio', url: audioUrl }]);
+  });
+
   it('adapts LLM text results without requiring URLs', () => {
     const output = adaptTaskResult({
       resultData: {
@@ -85,6 +114,31 @@ describe('result adapter', () => {
       model: 'qwen',
       usage: { totalTokens: 12 },
     });
+  });
+
+  it('adapts video analysis text from rawResponse.analysisText', () => {
+    const output = adaptTaskResult({
+      resultData: {
+        success: true,
+        consumeAmount: '53',
+        rawResponse: {
+          analysisText: '视频展示了一个人物在室内介绍产品。',
+        },
+      },
+    });
+
+    assert.deepEqual(output.resultUrls, []);
+    assert.deepEqual(output.textArtifacts, [
+      { name: 'analysisText', text: '视频展示了一个人物在室内介绍产品。' },
+    ]);
+    assert.deepEqual(output.result, {
+      type: 'text',
+      content: '视频展示了一个人物在室内介绍产品。',
+      usage: { consumeAmount: '53' },
+    });
+    assert.deepEqual(output.artifacts, [
+      { kind: 'text', name: 'analysisText', text: '视频展示了一个人物在室内介绍产品。' },
+    ]);
   });
 
   it('adapts audio URL and asset results', () => {
@@ -121,6 +175,26 @@ describe('result adapter', () => {
       providerUrl: 'https://cdn.example.com/ref.png',
       status: 'ready',
     });
+
+    const assetGroupOutput = adaptTaskResult({
+      resultData: {
+        id: 'group-reference-assets',
+        groupType: 'volengine',
+      },
+    });
+
+    assert.deepEqual(assetGroupOutput.result, {
+      type: 'asset_group',
+      groupId: 'group-reference-assets',
+      groupType: 'volengine',
+    });
+    assert.deepEqual(assetGroupOutput.artifacts, [
+      {
+        kind: 'asset_group',
+        name: 'asset-group',
+        ref: 'group-reference-assets',
+      },
+    ]);
   });
 
   it('parses JSON string resultData and keeps unknown data as structured result', () => {

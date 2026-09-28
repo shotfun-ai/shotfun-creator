@@ -5,7 +5,7 @@
 import process from 'node:process';
 
 import { parseCliArgs, printCliUsage } from '../core/schema-runtime.js';
-import { formatAgentTaskOutput, writeJson } from '../core/shotfun-service.js';
+import { formatAgentFailureOutput, formatAgentTaskOutput, writeJson } from '../core/shotfun-service.js';
 import { generateAudio } from '../services/audio-generation-service.js';
 
 const CAPABILITY = 'audio-generation';
@@ -21,6 +21,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(JSON.stringify({ ok: false, error: error.message, details: error.details }, null, 2));
-  process.exit(1);
+  writeJson(formatAgentFailureOutput(error, { task: true }));
+  process.exitCode = 1;
 });

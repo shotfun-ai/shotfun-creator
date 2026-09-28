@@ -8,10 +8,12 @@ import {
   extractAssetRefs,
   extractGroupId,
   extractTaskNo,
+  fetchTaskResultFile,
 } from './api-client.js';
 import { createLegacyModelMap, createLegacyTaskMap, getTaskDefinition } from './task-registry.js';
 import { buildOutputPaths, ensureRunDirectories } from './output-paths.js';
 import { loadRuntimeEnvironment } from './env-loader.js';
+import { runWithGlobalConcurrencyPermit } from './global-concurrency.js';
 import { adaptTaskResult } from './result-adapter.js';
 import { buildUserArtifacts } from './workflow-runtime.js';
 
@@ -25,6 +27,7 @@ export const IMAGE_MODELS = createLegacyModelMap('image');
 export const VIDEO_MODELS = createLegacyModelMap('video');
 export const AUDIO_TASKS = createLegacyTaskMap('audio');
 export const VIDEO_PROCESS_TASKS = createLegacyModelMap('video-process');
+export const VIDEO_ANALYSIS_MODELS = createLegacyModelMap('video-analysis');
 export const DEFAULT_PROJECT_CODE = 'default';
 
 loadRuntimeEnvironment();
@@ -39,21 +42,98 @@ export function createClient() {
 /**
  * 执行一个标准 ShotFun 任务；dryRun 模式只返回请求结构，不触发外部调用。
  */
-export async function runTask({ client, projectCode, taskCode, inputParams, wait = false, dryRun = false, meta = {} }) {
-  const request = { projectCode: resolveProjectCode(projectCode), taskCode, inputParams };
+export async function runTask({
+  client,
+  projectCode,
+  taskCode,
+  inputParams,
+  wait = false,
+  dryRun = false,
+  meta = {},
+  onTaskSubmitted,
+  resumeTaskNo,
+  clientRequestId,
+}) {
+  const request = {
+    projectCode: resolveProjectCode(projectCode),
+    taskCode,
+    inputParams,
+  };
+  if (clientRequestId) request.clientRequestId = clientRequestId;
   if (dryRun) {
     return { ok: true, dryRun: true, request, wait, ...meta };
   }
 
-  const task = wait
-    ? await client.createTaskAndWait(request)
-    : await client.createTask(request);
+  const task = await runTaskRequest({
+    client,
+    request,
+    wait,
+    onTaskSubmitted,
+    resumeTaskNo,
+  });
 
   const output = formatTaskOutput(task, meta);
   if (wait && output.resultUrls?.length) {
-    await attachDownloadedArtifacts(output, { projectCode: request.projectCode, category: meta.category });
+    try {
+      await attachDownloadedArtifacts(output, {
+        projectCode: request.projectCode,
+        category: meta.category,
+      });
+    } catch (error) {
+      if (error instanceof ShotFunOpenApiError) {
+        error.details = withTaskContextDetails(error.details, output);
+      }
+      throw error;
+    }
   }
   return output;
+}
+
+async function runTaskRequest({ client, request, wait, onTaskSubmitted, resumeTaskNo }) {
+  if (resumeTaskNo) {
+    if (!wait) {
+      throw new ShotFunOpenApiError('resumeTaskNo requires wait=true.', {
+        taskNo: resumeTaskNo,
+      });
+    }
+    try {
+      return await client.waitForTask(resumeTaskNo);
+    } catch (error) {
+      if (error instanceof ShotFunOpenApiError) {
+        error.details = withTaskContextDetails(error.details, {
+          taskNo: resumeTaskNo,
+        });
+      }
+      throw error;
+    }
+  }
+
+  if (!wait || typeof onTaskSubmitted !== 'function') {
+    return wait ? await client.createTaskAndWait(request) : await client.createTask(request);
+  }
+
+  return await runWithGlobalConcurrencyPermit(async () => {
+    const createdTask = await client.createTask(request);
+    const taskNo = extractTaskNo(createdTask);
+    if (!taskNo) {
+      throw new ShotFunOpenApiError('Task create response did not include taskNo.', createdTask);
+    }
+    try {
+      await onTaskSubmitted({
+        taskNo,
+        projectCode: request.projectCode,
+        taskCode: request.taskCode,
+        task: createdTask,
+        submittedAt: new Date().toISOString(),
+      });
+      return await client.waitForTask(taskNo);
+    } catch (error) {
+      if (error instanceof ShotFunOpenApiError || (error && typeof error === 'object')) {
+        error.details = withTaskContextDetails(error.details, { taskNo });
+      }
+      throw error;
+    }
+  });
 }
 
 /**
@@ -88,9 +168,16 @@ export async function resolveReferenceAssets({
   const remoteUrls = refs.filter((ref) => ref.startsWith('http://') || ref.startsWith('https://'));
   const invalidRefs = refs.filter((ref) => !assetRefs.includes(ref) && !remoteUrls.includes(ref));
   if (invalidRefs.length) {
-    throw new ShotFunOpenApiError(`Asset mode requires remote URLs or Asset refs. Invalid refs: ${invalidRefs.join(', ')}`);
+    throw new ShotFunOpenApiError(
+      `Asset mode requires remote URLs or Asset refs. Invalid refs: ${invalidRefs.join(', ')}`,
+    );
   }
-  if (!remoteUrls.length) return { assetRefs, assetGroupResponse: undefined, assetCreateResponses: [] };
+  if (!remoteUrls.length)
+    return {
+      assetRefs,
+      assetGroupResponse: undefined,
+      assetCreateResponses: [],
+    };
 
   const resolvedGroup = await resolveOrCreateAssetGroup(client, projectCode, {
     groupId,
@@ -111,7 +198,8 @@ export async function resolveReferenceAssets({
       pipeline.asset.assetType,
     );
     const createdRefs = extractAssetRefs(response);
-    if (!createdRefs.length) throw new ShotFunOpenApiError('Unable to extract Asset ref from asset create response.', response);
+    if (!createdRefs.length)
+      throw new ShotFunOpenApiError('Unable to extract Asset ref from asset create response.', response);
     assetRefs.push(createdRefs[0]);
     createResponses.push(response);
   }
@@ -138,7 +226,8 @@ async function resolveOrCreateAssetGroup(client, projectCode, { groupId, name, d
       taskCode: pipeline.group.taskCode,
     });
     const resolvedGroupId = extractGroupId(response);
-    if (resolvedGroupId === undefined) throw new ShotFunOpenApiError('Unable to extract groupId from resolved asset group response.', response);
+    if (resolvedGroupId === undefined)
+      throw new ShotFunOpenApiError('Unable to extract groupId from resolved asset group response.', response);
     return { groupId: resolvedGroupId, response, reused: true };
   }
 
@@ -148,7 +237,8 @@ async function resolveOrCreateAssetGroup(client, projectCode, { groupId, name, d
     taskCode: pipeline.group.taskCode,
   });
   const resolvedGroupId = extractGroupId(response);
-  if (resolvedGroupId === undefined) throw new ShotFunOpenApiError('Unable to extract groupId from asset group response.', response);
+  if (resolvedGroupId === undefined)
+    throw new ShotFunOpenApiError('Unable to extract groupId from asset group response.', response);
   return { groupId: resolvedGroupId, response, reused: false };
 }
 
@@ -261,21 +351,28 @@ export function writeJson(payload) {
  * 将底层任务结果收敛为 Agent 友好的 userArtifacts 输出。
  */
 export function formatAgentTaskOutput(result) {
-  const userArtifacts = Array.isArray(result.artifacts) && result.artifacts.length
-    ? result.artifacts.map((artifact) => cleanObject({
-      kind: artifact.kind,
-      name: artifact.name,
-      url: artifact.url,
-      localPath: artifact.localPath,
-      ref: artifact.ref,
-      text: artifact.text,
-    })).filter((artifact) => artifact.url || artifact.localPath || artifact.ref || artifact.text)
-    : buildUserArtifacts([{
-      name: result.operation || result.category || 'artifact',
-      resultUrls: result.resultUrls,
-      assetRefs: result.assetRefs,
-      textArtifacts: result.textArtifacts,
-    }]);
+  const userArtifacts =
+    Array.isArray(result.artifacts) && result.artifacts.length
+      ? result.artifacts
+          .map((artifact) =>
+            cleanObject({
+              kind: artifact.kind,
+              name: artifact.name,
+              url: artifact.url,
+              localPath: artifact.localPath,
+              ref: artifact.ref,
+              text: artifact.text,
+            }),
+          )
+          .filter((artifact) => artifact.url || artifact.localPath || artifact.ref || artifact.text)
+      : buildUserArtifacts([
+          {
+            name: result.operation || result.category || 'artifact',
+            resultUrls: result.resultUrls,
+            assetRefs: result.assetRefs,
+            textArtifacts: result.textArtifacts,
+          },
+        ]);
 
   return cleanObject({
     ok: result.ok === true,
@@ -285,16 +382,79 @@ export function formatAgentTaskOutput(result) {
     category: result.category,
     kind: result.kind,
     model: result.model,
+    schemaVersion: result.schemaVersion,
+    promptVersion: result.promptVersion,
+    promptSource: result.promptSource,
+    promptFile: result.promptFile,
+    promptHash: result.promptHash,
     operation: result.operation,
+    sourceFileId: result.sourceFileId,
+    analysisVideo: result.analysisVideo,
+    analysisUnits: result.analysisUnits,
+    partResults: result.partResults,
+    mergedVideoUnderstanding: result.mergedVideoUnderstanding,
+    outputPaths: result.outputPaths,
+    textArtifacts: result.textArtifacts,
     userArtifacts,
   });
+}
+
+/**
+ * 将失败收敛成 Agent 可读的统一契约。失败发生在任务创建前时 taskNo 允许为空。
+ */
+export function formatAgentFailureOutput(error, meta = {}) {
+  const taskNo = meta.taskNo || extractTaskNo(error?.details);
+  const failure = cleanObject({
+    index: meta.index,
+    stepId: meta.stepId,
+    name: meta.name,
+    taskNo,
+    error: error?.message || String(error),
+    details: error?.details,
+  });
+  return cleanObject({
+    ok: false,
+    status: meta.status || 'failed',
+    summary: meta.summary || { total: 1, succeeded: 0, failed: 1 },
+    ...(meta.task
+      ? {
+          tasks: [cleanObject({ status: 'failed', taskNo, error: failure.error })],
+        }
+      : {}),
+    ...(meta.step
+      ? {
+          steps: [
+            cleanObject({
+              stepId: meta.stepId,
+              name: meta.name,
+              status: 'failed',
+              taskNo,
+              error: failure.error,
+            }),
+          ],
+        }
+      : {}),
+    userArtifacts: meta.userArtifacts || [],
+    failures: meta.failures || [failure],
+    error: failure.error,
+    details: error?.details,
+  });
+}
+
+/**
+ * 工作流需要先打印完整 partial JSON，再用非 0 退出码提示调用方失败。
+ */
+export function makeStructuredFailureError(output) {
+  const error = new ShotFunOpenApiError(output?.error || 'ShotFun task failed.', output);
+  error.output = output;
+  return error;
 }
 
 /**
  * 统一普通任务输出结构，保留原始 task 方便排查。
  */
 export function formatTaskOutput(task, meta = {}) {
-  const adapted = adaptTaskResult(task);
+  const adapted = adaptTaskResult(task, meta);
   return {
     ok: true,
     taskNo: extractTaskNo(task),
@@ -337,7 +497,11 @@ export async function attachDownloadedArtifacts(output, { projectCode, category 
       index: index + 1,
     });
     artifact.localPath = localPath;
-    localFiles.push({ kind: artifact.kind, url: artifact.url, path: localPath });
+    localFiles.push({
+      kind: artifact.kind,
+      url: artifact.url,
+      path: localPath,
+    });
   }
 
   output.outputDir = readyPaths.runDir;
@@ -349,16 +513,23 @@ function cleanObject(value) {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
 }
 
+function withTaskContextDetails(details, output) {
+  if (!output?.taskNo || extractTaskNo(details)) return details;
+  const context = cleanObject({
+    taskNo: output.taskNo,
+    resultUrls: output.resultUrls,
+  });
+  if (details && typeof details === 'object' && !Array.isArray(details)) {
+    return { ...details, ...context };
+  }
+  return { ...context, details };
+}
+
 async function downloadArtifact(url, { outputDir, name, index }) {
   await mkdir(outputDir, { recursive: true });
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new ShotFunOpenApiError(`Failed to download generated artifact: ${response.status} ${response.statusText}`, { url });
-  }
-  const contentType = response.headers?.get?.('content-type') || '';
+  const { bytes, contentType } = await fetchTaskResultFile(url);
   const ext = extensionFromUrlOrContentType(url, contentType);
   const localPath = path.join(outputDir, `${safeFileName(name)}-${String(index).padStart(2, '0')}${ext}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
   await writeFile(localPath, bytes);
   return localPath;
 }
@@ -389,9 +560,11 @@ function extensionFromUrlOrContentType(url, contentType) {
 }
 
 function safeFileName(value) {
-  return String(value || 'artifact')
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '') || 'artifact';
+  return (
+    String(value || 'artifact')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '') || 'artifact'
+  );
 }

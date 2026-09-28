@@ -5,7 +5,7 @@
 import process from 'node:process';
 
 import { ShotFunOpenApiClient, ShotFunOpenApiError, extractResultUrls, extractTaskNo } from '../core/api-client.js';
-import { resolveProjectCode } from '../core/shotfun-service.js';
+import { formatAgentFailureOutput, resolveProjectCode, writeJson } from '../core/shotfun-service.js';
 
 function printUsage() {
   console.log(`ShotFun JS OpenAPI skill template
@@ -152,16 +152,7 @@ function parseJson(value, label) {
   }
 }
 
-function writeJson(payload) {
-  console.log(JSON.stringify(payload, null, 2));
-}
-
 main().catch((error) => {
-  const payload = {
-    ok: false,
-    error: error.message,
-  };
-  if (error.details) payload.details = error.details;
-  console.error(JSON.stringify(payload, null, 2));
-  process.exit(1);
+  writeJson(formatAgentFailureOutput(error, { task: true }));
+  process.exitCode = 1;
 });

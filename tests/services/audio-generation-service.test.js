@@ -8,6 +8,81 @@ import path from 'node:path';
 import { generateAudio } from '../../scripts/services/audio-generation-service.js';
 
 describe('audio generation service', () => {
+  it('builds a Seed Audio text and image reference request for CN', async () => {
+    const result = await generateAudio({
+      projectCode: 'demo',
+      kind: 'seed-audio',
+      prompt: '沉稳和蔼的仙门长老说道：你可愿入我仙门，做我弟子！',
+      imageUrls: ['https://cdn.example.com/elder.png'],
+      dryRun: true,
+    }, {
+      resolveMemberRegion: () => 'CN',
+    });
+
+    assert.deepEqual(result.request, {
+      projectCode: 'demo',
+      taskCode: 'agent_seed_audio_cn',
+      inputParams: {
+        durationSeconds: 5,
+        prompt: '沉稳和蔼的仙门长老说道：你可愿入我仙门，做我弟子！',
+        imageUrls: ['https://cdn.example.com/elder.png'],
+        videoUrls: [],
+        audioUrls: [],
+      },
+    });
+    assert.equal(result.category, 'audio');
+    assert.equal(result.kind, 'seed-audio');
+  });
+
+  it('builds a Seed Audio reference audio request for EN', async () => {
+    const result = await generateAudio({
+      projectCode: 'demo',
+      kind: 'seed-audio',
+      prompt: '参考音频，讲话内容是：王林，你可想出去历练',
+      durationSeconds: 5,
+      audioUrls: ['https://cdn.example.com/reference.mp3'],
+      dryRun: true,
+    }, {
+      resolveMemberRegion: () => 'EN',
+    });
+
+    assert.deepEqual(result.request, {
+      projectCode: 'demo',
+      taskCode: 'agent_seed_audio_cn',
+      inputParams: {
+        durationSeconds: 5,
+        prompt: '参考音频，讲话内容是：王林，你可想出去历练',
+        imageUrls: [],
+        videoUrls: [],
+        audioUrls: ['https://cdn.example.com/reference.mp3'],
+      },
+    });
+  });
+
+  it('does not resolve member region when Seed Audio taskCode is explicitly overridden', async () => {
+    const result = await generateAudio({
+      projectCode: 'demo',
+      kind: 'seed-audio',
+      taskCode: 'agent_seed_audio_custom',
+      prompt: 'Generate a short spoken line',
+      dryRun: true,
+    }, {
+      resolveMemberRegion: () => {
+        throw new Error('member region should not be read for an explicit taskCode');
+      },
+    });
+
+    assert.equal(result.request.taskCode, 'agent_seed_audio_custom');
+    assert.equal(result.region, undefined);
+  });
+
+  it('requires a prompt for Seed Audio', async () => {
+    await assert.rejects(
+      () => generateAudio({ projectCode: 'demo', kind: 'seed-audio', dryRun: true }),
+      /Missing --prompt/,
+    );
+  });
+
   it('builds a default TTS dry-run request', async () => {
     const result = await generateAudio({
       projectCode: 'demo',
@@ -40,11 +115,22 @@ describe('audio generation service', () => {
     assert.equal(result.request.inputParams.voiceId, undefined);
   });
 
-  it('rejects unregistered audio kinds', async () => {
-    await assert.rejects(
-      () => generateAudio({ projectCode: 'demo', kind: 'preview', voiceName: 'Narrator', dryRun: true }),
-      /kind must be one of: single/,
-    );
+  it('accepts registered preview audio kinds', async () => {
+    const result = await generateAudio({
+      projectCode: 'demo',
+      kind: 'preview',
+      voiceName: 'Narrator',
+      dryRun: true,
+    });
+
+    assert.deepEqual(result.request, {
+      projectCode: 'demo',
+      taskCode: 'agent_tts_minimax',
+      inputParams: {
+        voiceName: 'Narrator',
+        language: 'auto',
+      },
+    });
   });
 
   it('rejects unknown audio kinds', async () => {
@@ -148,6 +234,37 @@ describe('audio generation service', () => {
     });
   });
 
+  it('builds a one-step clone-direct TTS dry-run request', async () => {
+    const result = await generateAudio({
+      projectCode: 'demo',
+      kind: 'clone-direct',
+      voiceUrl: 'https://cdn.example.com/ref.wav',
+      cloneName: 'Narrator',
+      voicePrefix: 'narrator',
+      text: 'Hello from direct cloned voice',
+      language: 'zh',
+      speed: 1.2,
+      model: 'cosyvoice-v3-flash',
+      dryRun: true,
+    });
+
+    assert.deepEqual(result.request, {
+      projectCode: 'demo',
+      taskCode: 'agent_voice_clone_generate',
+      inputParams: {
+        audioUrl: 'https://cdn.example.com/ref.wav',
+        voiceName: 'Narrator',
+        voicePrefix: 'narrator',
+        text: 'Hello from direct cloned voice',
+        language: 'zh',
+        speed: 1.2,
+        model: 'cosyvoice-v3-flash',
+      },
+    });
+    assert.equal(result.category, 'audio');
+    assert.equal(result.kind, 'clone-direct');
+  });
+
   it('clones voice first and submits TTS with the returned voiceId', async () => {
     const calls = [];
     const client = {
@@ -198,6 +315,47 @@ describe('audio generation service', () => {
     ]);
     assert.equal(result.cloneVoiceId, 'voice_clone_123');
     assert.deepEqual(result.resultUrls, ['https://cdn.example.com/cloned.mp3']);
+  });
+
+  it('preserves clone task details when cloned TTS fails after credits run out', async () => {
+    const client = {
+      async createTaskAndWait() {
+        return {
+          taskNo: 'clone-001',
+          resultData: {
+            voiceId: 'voice_clone_123',
+          },
+        };
+      },
+      async createTask() {
+        const error = new Error('积分不足');
+        error.details = { code: 402, msg: 'balance not enough' };
+        throw error;
+      },
+    };
+
+    let output;
+    try {
+      await generateAudio({
+        projectCode: 'demo',
+        kind: 'clone',
+        voiceUrl: 'https://cdn.example.com/voice.mp3',
+        text: 'Hello',
+      }, { client });
+      assert.fail('expected cloned TTS to fail with structured output');
+    } catch (error) {
+      output = error.output;
+    }
+
+    assert.equal(output.ok, false);
+    assert.equal(output.status, 'partial_failed');
+    assert.deepEqual(output.summary, { total: 2, succeeded: 1, failed: 1 });
+    assert.equal(output.cloneVoiceId, 'voice_clone_123');
+    assert.equal(output.tasks[0].status, 'succeeded');
+    assert.equal(output.tasks[0].taskNo, 'clone-001');
+    assert.equal(output.tasks[1].status, 'failed');
+    assert.equal(output.tasks[1].taskNo, undefined);
+    assert.equal(output.failures[0].error, '积分不足');
   });
 
   it('rejects cloned TTS when clone result does not include resultData.voiceId', async () => {

@@ -1,7 +1,7 @@
 import { ShotFunOpenApiError } from '../core/api-client.js'
 
 // 这些能力依赖“提示词”驱动生成；缺失 prompt 时直接阻断，避免提交无效任务。
-const PROMPT_REQUIRED_CAPABILITIES = new Set(['image', 'video'])
+const PROMPT_REQUIRED_CAPABILITIES = new Set(['image', 'video', 'video-analysis', 'seed-audio'])
 
 /**
  * 统一构造 ShotFun OpenAPI 的 `inputParams`。
@@ -27,6 +27,8 @@ export function buildInputParams(capability, options = {}) {
       return buildImageParams(options)
     case 'video':
       return buildVideoParams(options)
+    case 'video-analysis':
+      return buildVideoAnalysisParams(options)
     case 'audio':
       // 音频能力中 kind=list 仅用于查询列表，不需要业务参数。
       if (options.kind === 'list') return mergeParams({}, options.input)
@@ -51,6 +53,23 @@ export function buildInputParams(capability, options = {}) {
         },
         options.input,
       )
+    case 'audio-clone-direct':
+      return mergeParams(
+        {
+          audioUrl: options.voiceUrl,
+          voiceName: options.cloneName || options.voiceName,
+          voicePrefix: options.voicePrefix,
+          text: options.text,
+          characterName: options.characterName,
+          language: options.language,
+          speed: options.speed,
+          temperature: options.temperature,
+          model: options.model,
+        },
+        options.input,
+      )
+    case 'seed-audio':
+      return buildSeedAudioParams(options)
     case 'video-process':
       // 视频处理任务（如超分/去字幕等）通常以源 URL + 可选时长入参。
       return mergeParams(
@@ -87,6 +106,21 @@ export function buildInputParams(capability, options = {}) {
       // 显式抛错，避免 capability 写错时仍然提交请求。
       throw new ShotFunOpenApiError(`Unknown input params capability: ${capability}`)
   }
+}
+
+/**
+ * 构造 Seed Audio 多模态音频生成参数。
+ * 后端契约要求三类参考 URL 字段始终存在，因此这里保留空数组。
+ */
+function buildSeedAudioParams(options) {
+  return cleanObjectPreservingArrays({
+    prompt: options.prompt,
+    durationSeconds: options.durationSeconds,
+    imageUrls: normalizeStringList(options.imageUrls),
+    videoUrls: normalizeStringList(options.videoUrls),
+    audioUrls: normalizeStringList(options.audioUrls),
+    ...(options.input || {}),
+  })
 }
 
 /**
@@ -145,6 +179,16 @@ function buildVideoParams(options) {
   )
 }
 
+function buildVideoAnalysisParams(options) {
+  return mergeParams(
+    {
+      prompt: options.prompt,
+      videoUrls: options.videoUrls,
+    },
+    options.input,
+  )
+}
+
 /**
  * 合并基础参数与调用方覆写参数。
  * 先清洗两侧空值，再以 overrides 覆盖 base（后者优先级更高）。
@@ -162,6 +206,22 @@ function mergeParams(base, overrides = {}) {
  */
 function cleanObject(value = {}) {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => !isAbsent(entry)))
+}
+
+function cleanObjectPreservingArrays(value = {}) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => {
+      if (Array.isArray(entry)) return true
+      return !isAbsent(entry)
+    }),
+  )
+}
+
+function normalizeStringList(value) {
+  if (!Array.isArray(value)) return []
+  return value
+    .map((entry) => String(entry || '').trim())
+    .filter(Boolean)
 }
 
 /**

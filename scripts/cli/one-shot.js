@@ -36,7 +36,7 @@ Options:
   --image-prompt <text>       Override image prompt.
   --video-prompt <text>       Override video prompt.
   --negative-prompt <text>    Negative prompt for image generation.
-  --asset-mode <mode>         none, asset, direct-url. Default: none.
+  --asset-mode <mode>         none, asset, direct-url. Default: none; use asset to allowlist.
   --aspect-ratio <ratio>      Default: 16:9.
   --image-resolution <value>  Default: 2K.
   --video-resolution <value>  Default: 720p.

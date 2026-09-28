@@ -55,4 +55,42 @@ describe('service input params builder', () => {
       generateAudio: false,
     });
   });
+
+  it('builds video analysis params with prompt and videoUrls only', () => {
+    const params = buildInputParams('video-analysis', {
+      prompt: '分析视频',
+      videoUrls: ['https://example.com/a.mp4'],
+      input: {
+        traceId: 'debug-1',
+      },
+    });
+
+    assert.deepEqual(params, {
+      prompt: '分析视频',
+      videoUrls: ['https://example.com/a.mp4'],
+      traceId: 'debug-1',
+    });
+  });
+
+  it('builds one-step clone-direct audio params without voice catalog fields', () => {
+    const params = buildInputParams('audio-clone-direct', {
+      voiceUrl: 'https://cdn.example.com/ref.wav',
+      cloneName: 'Narrator',
+      voicePrefix: 'narrator',
+      text: 'Hello',
+      language: 'zh',
+      speed: 1.2,
+      model: 'cosyvoice-v3-flash',
+    });
+
+    assert.deepEqual(params, {
+      audioUrl: 'https://cdn.example.com/ref.wav',
+      voiceName: 'Narrator',
+      voicePrefix: 'narrator',
+      text: 'Hello',
+      language: 'zh',
+      speed: 1.2,
+      model: 'cosyvoice-v3-flash',
+    });
+  });
 });

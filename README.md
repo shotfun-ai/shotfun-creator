@@ -7,7 +7,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 - `SKILL.md`：主 skill，负责理解用户目标，并路由到合适的工作流、任务 skill 或原子服务。
 - `workflow-skills/`：复杂工作流，例如默认口播内容生产。
 - `task-skills/`：输入输出明确的任务能力，例如公众号封面、参考视频分析、口播视频、声音、数字人等内容生产任务。
-- `scripts/services/`：稳定的 API 原子服务，例如生图、图生视频、TTS、视频处理、素材管理等。
+- `scripts/services/`：稳定的 API 原子服务，涵盖生图、参考生视频、TTS/声音克隆、视频分析、ASR、字幕、素材管理和文本任务。
 
 优先使用能完整覆盖目标的最高层能力；只有没有合适 workflow/task skill 时，才下钻到 CLI 或 atomic service。
 
@@ -104,6 +104,17 @@ git pull --ff-only
 - `hyperframes-project`：创建、检查并可选渲染可编辑的 HyperFrames 视频项目。
 - `workbench-web-skill`：为指定 skill run 和产物生成简单 Web 工作台。
 
+## 原子能力
+
+已同步 ShotFun Core 的通用原子服务、CLI、模型注册表和音色目录：
+
+- 图片生成与编辑、参考生视频、语音合成、声音克隆和多模态音频生成。
+- 视频分析（支持本地代理和分段）、音视频转录、SRT 生成、字幕烧录与字幕去除。
+- 素材上传与报白、可用积分余额查询。
+- 已有后端文本任务调用、批量执行与恢复、结构化产物保存、模型 JSON 修复审查及兼容视频拼接。
+
+调用契约和参数见 `references/model-catalog.md` 与 `references/calling-conventions.md`。需要本地视频处理时安装 `ffmpeg` / `ffprobe`；会员区域默认 `CN`，国际账号设置 `SHOTFUN_REGION=EN`。参考声音和素材应由用户拥有或获得授权。
+
 ## 许可证
 
 本项目采用 [PolyForm Noncommercial License 1.0.0](./LICENSE)。
@@ -125,7 +136,7 @@ The repository is organized into four layers:
 - `SKILL.md`: the main routing skill. It interprets the user's goal, chooses an available workflow skill, task skill, or atomic service, and reports final artifacts.
 - `workflow-skills/`: curated multi-step workflows for complex outcomes, such as the default talking-head content workflow.
 - `task-skills/`: reusable task-level skills with clear inputs and outputs, such as cover images, video download and analysis, talking-head videos, audio, digital humans, and other content production tasks.
-- `scripts/services/`: atomic API-level services. Keep these stable and implementation-focused.
+- `scripts/services/`: stable atomic API services for images, reference videos, TTS and voice cloning, video analysis, ASR, subtitles, assets, and text tasks.
 
 Use the highest layer that fully matches the user's intent. Drop down only when the higher layer does not exist or is too broad.
 
@@ -225,6 +236,17 @@ Restart or reload your agent client again after updating, because `SKILL.md` and
 - `workbench-web-skill`: build a simple web workbench for a specified skill run and its artifacts.
 
 See `CREDITS.md` for external design-methodology acknowledgements used by specific workflows.
+
+## Atomic Capabilities
+
+The reusable ShotFun Core services, CLIs, model registry, and voice catalog are synchronized into this project:
+
+- Image generation and editing, reference-to-video generation, TTS, voice cloning, and multimodal audio generation.
+- Video analysis with local proxies and chunking, audio/video transcription, SRT generation, subtitle burning, and subtitle removal.
+- File uploads and asset registration, and available credit balance queries.
+- Existing backend text tasks, resumable batches, contract-based artifact saving, model JSON repair review, and compatible video assembly.
+
+See `references/model-catalog.md` and `references/calling-conventions.md` for contracts and parameters. Local video processing requires `ffmpeg` / `ffprobe`. The account region defaults to `CN`; set `SHOTFUN_REGION=EN` for international accounts. Reference voices and media must be owned or authorized by the user.
 
 ## License
 

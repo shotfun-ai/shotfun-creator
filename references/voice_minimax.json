@@ -455,6 +455,156 @@
       }
     },
     {
+      "index": 65,
+      "voiceId": "Santa_Claus ",
+      "voiceName": "Santa Claus",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "character",
+        "tone": "",
+        "style": "character"
+      }
+    },
+    {
+      "index": 66,
+      "voiceId": "Grinch",
+      "voiceName": "Grinch",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "character",
+        "tone": "",
+        "style": "character"
+      }
+    },
+    {
+      "index": 67,
+      "voiceId": "Rudolph",
+      "voiceName": "Rudolph",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "character",
+        "tone": "",
+        "style": "character"
+      }
+    },
+    {
+      "index": 68,
+      "voiceId": "Arnold",
+      "voiceName": "Arnold",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "",
+        "tone": "",
+        "style": ""
+      }
+    },
+    {
+      "index": 69,
+      "voiceId": "Charming_Santa",
+      "voiceName": "Charming Santa",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "character",
+        "tone": "elegant",
+        "style": "character"
+      }
+    },
+    {
+      "index": 70,
+      "voiceId": "Charming_Lady",
+      "voiceName": "Charming Lady",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "",
+        "role": "",
+        "tone": "elegant",
+        "style": ""
+      }
+    },
+    {
+      "index": 71,
+      "voiceId": "Sweet_Girl",
+      "voiceName": "Sweet Girl",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "",
+        "role": "",
+        "tone": "sweet",
+        "style": ""
+      }
+    },
+    {
+      "index": 72,
+      "voiceId": "Cute_Elf",
+      "voiceName": "Cute Elf",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "",
+        "age": "",
+        "role": "character",
+        "tone": "cute",
+        "style": "fantasy"
+      }
+    },
+    {
+      "index": 73,
+      "voiceId": "Attractive_Girl",
+      "voiceName": "Attractive Girl",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "",
+        "role": "",
+        "tone": "",
+        "style": ""
+      }
+    },
+    {
+      "index": 74,
+      "voiceId": "Serene_Woman",
+      "voiceName": "Serene Woman",
+      "language": "英文",
+      "description": "",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "",
+        "role": "",
+        "tone": "calm",
+        "style": ""
+      }
+    },
+    {
       "index": 31,
       "voiceId": "Chinese (Mandarin)_Reliable_Executive",
       "voiceName": "沉稳高管",
@@ -862,7 +1012,7 @@
     {
       "index": 58,
       "voiceId": "Chinese (Mandarin)_Soft_Girl",
-      "voiceName": "柔和少女",
+      "voiceName": "软软女孩",
       "language": "中文 (普通话)",
       "description": "一位温暖柔软的青年女性声音，带有南方口音的中文。",
       "tags": [],
@@ -961,156 +1111,6 @@
         "age": "young_adult",
         "role": "",
         "tone": "warm",
-        "style": ""
-      }
-    },
-    {
-      "index": 65,
-      "voiceId": "Santa_Claus ",
-      "voiceName": "Santa Claus",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "character",
-        "tone": "",
-        "style": "character"
-      }
-    },
-    {
-      "index": 66,
-      "voiceId": "Grinch",
-      "voiceName": "Grinch",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "character",
-        "tone": "",
-        "style": "character"
-      }
-    },
-    {
-      "index": 67,
-      "voiceId": "Rudolph",
-      "voiceName": "Rudolph",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "character",
-        "tone": "",
-        "style": "character"
-      }
-    },
-    {
-      "index": 68,
-      "voiceId": "Arnold",
-      "voiceName": "Arnold",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "",
-        "tone": "",
-        "style": ""
-      }
-    },
-    {
-      "index": 69,
-      "voiceId": "Charming_Santa",
-      "voiceName": "Charming Santa",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "character",
-        "tone": "elegant",
-        "style": "character"
-      }
-    },
-    {
-      "index": 70,
-      "voiceId": "Charming_Lady",
-      "voiceName": "Charming Lady",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "elegant",
-        "style": ""
-      }
-    },
-    {
-      "index": 71,
-      "voiceId": "Sweet_Girl",
-      "voiceName": "Sweet Girl",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "sweet",
-        "style": ""
-      }
-    },
-    {
-      "index": 72,
-      "voiceId": "Cute_Elf",
-      "voiceName": "Cute Elf",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "",
-        "age": "",
-        "role": "character",
-        "tone": "cute",
-        "style": "fantasy"
-      }
-    },
-    {
-      "index": 73,
-      "voiceId": "Attractive_Girl",
-      "voiceName": "Attractive Girl",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "",
-        "style": ""
-      }
-    },
-    {
-      "index": 74,
-      "voiceId": "Serene_Woman",
-      "voiceName": "Serene Woman",
-      "language": "英文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "calm",
         "style": ""
       }
     },
@@ -1426,6 +1426,51 @@
         "age": "young_adult",
         "role": "",
         "tone": "sweet",
+        "style": ""
+      }
+    },
+    {
+      "index": 301,
+      "voiceId": "Dutch_kindhearted_girl",
+      "voiceName": "Kind-hearted girl",
+      "language": "荷兰文",
+      "description": "一位温暖善良的少女荷兰语声音。",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "young_adult",
+        "role": "",
+        "tone": "warm",
+        "style": ""
+      }
+    },
+    {
+      "index": 302,
+      "voiceId": "Dutch_bossy_leader",
+      "voiceName": "Bossy leader",
+      "language": "荷兰文",
+      "description": "一位严肃专横的青年男性领导者声音，荷兰语。",
+      "tags": [],
+      "attributes": {
+        "gender": "male",
+        "age": "young_adult",
+        "role": "leader",
+        "tone": "serious",
+        "style": ""
+      }
+    },
+    {
+      "index": 303,
+      "voiceId": "Vietnamese_kindhearted_girl",
+      "voiceName": "Kind-hearted girl",
+      "language": "越南文",
+      "description": "一位温暖善良的少女越南语声音。",
+      "tags": [],
+      "attributes": {
+        "gender": "female",
+        "age": "young_adult",
+        "role": "",
+        "tone": "warm",
         "style": ""
       }
     },
@@ -4502,411 +4547,6 @@
         "role": "",
         "tone": "warm",
         "style": "conversational"
-      }
-    },
-    {
-      "index": 301,
-      "voiceId": "Dutch_kindhearted_girl",
-      "voiceName": "Kind-hearted girl",
-      "language": "荷兰文",
-      "description": "一位温暖善良的少女荷兰语声音。",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "young_adult",
-        "role": "",
-        "tone": "warm",
-        "style": ""
-      }
-    },
-    {
-      "index": 302,
-      "voiceId": "Dutch_bossy_leader",
-      "voiceName": "Bossy leader",
-      "language": "荷兰文",
-      "description": "一位严肃专横的青年男性领导者声音，荷兰语。",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "young_adult",
-        "role": "leader",
-        "tone": "serious",
-        "style": ""
-      }
-    },
-    {
-      "index": 303,
-      "voiceId": "Vietnamese_kindhearted_girl",
-      "voiceName": "Kind-hearted girl",
-      "language": "越南文",
-      "description": "一位温暖善良的少女越南语声音。",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "young_adult",
-        "role": "",
-        "tone": "warm",
-        "style": ""
-      }
-    },
-    {
-      "index": 304,
-      "voiceId": "Thai_male_1_sample8",
-      "voiceName": "Serene Man",
-      "language": "泰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "calm",
-        "style": ""
-      }
-    },
-    {
-      "index": 305,
-      "voiceId": "Thai_male_2_sample2",
-      "voiceName": "Friendly Man",
-      "language": "泰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "warm",
-        "style": "conversational"
-      }
-    },
-    {
-      "index": 306,
-      "voiceId": "Thai_female_1_sample1",
-      "voiceName": "Confident Woman",
-      "language": "泰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "confident",
-        "style": ""
-      }
-    },
-    {
-      "index": 307,
-      "voiceId": "Thai_female_2_sample2",
-      "voiceName": "Energetic Woman",
-      "language": "泰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "energetic",
-        "style": ""
-      }
-    },
-    {
-      "index": 308,
-      "voiceId": "Polish_male_1_sample4",
-      "voiceName": "Male Narrator",
-      "language": "波兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "narrator",
-        "tone": "",
-        "style": "audiobook"
-      }
-    },
-    {
-      "index": 309,
-      "voiceId": "Polish_male_2_sample3",
-      "voiceName": "Male Anchor",
-      "language": "波兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "news_anchor",
-        "tone": "",
-        "style": "broadcast"
-      }
-    },
-    {
-      "index": 310,
-      "voiceId": "Polish_female_1_sample1",
-      "voiceName": "Calm Woman",
-      "language": "波兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "calm",
-        "style": ""
-      }
-    },
-    {
-      "index": 311,
-      "voiceId": "Polish_female_2_sample3",
-      "voiceName": "Casual Woman",
-      "language": "波兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "",
-        "style": "conversational"
-      }
-    },
-    {
-      "index": 312,
-      "voiceId": "Romanian_male_1_sample2",
-      "voiceName": "Reliable Man",
-      "language": "罗马尼亚文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "confident",
-        "style": ""
-      }
-    },
-    {
-      "index": 313,
-      "voiceId": "Romanian_male_2_sample1",
-      "voiceName": "Energetic Youth",
-      "language": "罗马尼亚文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "young_adult",
-        "role": "",
-        "tone": "energetic",
-        "style": ""
-      }
-    },
-    {
-      "index": 314,
-      "voiceId": "Romanian_female_1_sample4",
-      "voiceName": "Optimistic Youth",
-      "language": "罗马尼亚文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "young_adult",
-        "role": "",
-        "tone": "cheerful",
-        "style": ""
-      }
-    },
-    {
-      "index": 315,
-      "voiceId": "Romanian_female_2_sample1",
-      "voiceName": "Gentle Woman",
-      "language": "罗马尼亚文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "warm",
-        "style": ""
-      }
-    },
-    {
-      "index": 316,
-      "voiceId": "greek_male_1a_v1",
-      "voiceName": "Thoughtful Mentor",
-      "language": "希腊文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "teacher",
-        "tone": "",
-        "style": ""
-      }
-    },
-    {
-      "index": 317,
-      "voiceId": "Greek_female_1_sample1",
-      "voiceName": "Gentle Lady",
-      "language": "希腊文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "warm",
-        "style": ""
-      }
-    },
-    {
-      "index": 318,
-      "voiceId": "Greek_female_2_sample3",
-      "voiceName": "Girl Next Door",
-      "language": "希腊文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "",
-        "style": ""
-      }
-    },
-    {
-      "index": 319,
-      "voiceId": "czech_male_1_v1",
-      "voiceName": "Assured Presenter",
-      "language": "捷克文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "host",
-        "tone": "",
-        "style": "hosting"
-      }
-    },
-    {
-      "index": 320,
-      "voiceId": "czech_female_5_v7",
-      "voiceName": "Steadfast Narrator",
-      "language": "捷克文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "narrator",
-        "tone": "",
-        "style": "audiobook"
-      }
-    },
-    {
-      "index": 321,
-      "voiceId": "czech_female_2_v2",
-      "voiceName": "Elegant Lady",
-      "language": "捷克文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "elegant",
-        "style": ""
-      }
-    },
-    {
-      "index": 322,
-      "voiceId": "finnish_male_3_v1",
-      "voiceName": "Upbeat Man",
-      "language": "芬兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "cheerful",
-        "style": ""
-      }
-    },
-    {
-      "index": 323,
-      "voiceId": "finnish_male_1_v2",
-      "voiceName": "Friendly Boy",
-      "language": "芬兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "warm",
-        "style": "conversational"
-      }
-    },
-    {
-      "index": 324,
-      "voiceId": "finnish_female_4_v1",
-      "voiceName": "Assetive Woman",
-      "language": "芬兰文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "",
-        "style": ""
-      }
-    },
-    {
-      "index": 325,
-      "voiceId": "hindi_male_1_v2",
-      "voiceName": "Trustworthy Advisor",
-      "language": "印地文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "male",
-        "age": "",
-        "role": "",
-        "tone": "confident",
-        "style": ""
-      }
-    },
-    {
-      "index": 326,
-      "voiceId": "hindi_female_2_v1",
-      "voiceName": "Tranquil Woman",
-      "language": "印地文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "",
-        "tone": "calm",
-        "style": ""
-      }
-    },
-    {
-      "index": 327,
-      "voiceId": "hindi_female_1_v2",
-      "voiceName": "News Anchor",
-      "language": "印地文",
-      "description": "",
-      "tags": [],
-      "attributes": {
-        "gender": "female",
-        "age": "",
-        "role": "news_anchor",
-        "tone": "",
-        "style": "broadcast"
       }
     }
   ]

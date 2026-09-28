@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { ShotFunOpenApiError } from '../core/api-client.js';
+import { ShotFunOpenApiError, extractTaskNo } from '../core/api-client.js';
 import { buildOutputPaths, ensureRunDirectories, writeProjectRunSummary } from '../core/output-paths.js';
-import { resolveProjectCode } from '../core/shotfun-service.js';
+import { makeStructuredFailureError, resolveProjectCode } from '../core/shotfun-service.js';
 import { selectTaskPreset } from '../core/task-selector.js';
 import { REGISTRY_VERSION } from '../core/task-registry.js';
 import {
@@ -153,7 +153,10 @@ export function buildSingleShotPlan(options = {}) {
     imageScenario: normalized.imageScenario,
     videoScenario: normalized.videoScenario,
   };
-  const cost = estimateCost(steps.map((step) => ({ registryId: step.registryId })));
+  const cost = estimateCost(steps.map((step) => ({
+    registryId: step.registryId,
+    durationSeconds: step.options?.durationSeconds,
+  })));
 
   return {
     workflow: WORKFLOW_ID,
@@ -275,22 +278,21 @@ export async function runSingleShotWorkflow(options = {}, deps = {}) {
         status: 'failed',
         errorCode: error.name || 'WORKFLOW_STEP_FAILED',
         message: error.message,
+        details: error.details,
+        taskNo: extractTaskNo(error.details),
         recoverable: true,
       });
       await writeStep(paths.runDir, step.stepId, sidecar);
-      await writeManifest(paths.runDir, {
-        ...manifest,
-        status: 'failed',
-        failedSteps: [step.stepId],
-        finishedAt: new Date().toISOString(),
+      sidecars.push(sidecar);
+      const failureOutput = await finishFailedRun({
+        plan,
+        paths,
+        manifest,
+        sidecars,
+        failedStepId: step.stepId,
+        error,
       });
-      await writeProjectRunSummary(paths, {
-        ...manifest,
-        status: 'failed',
-        failedSteps: [step.stepId],
-        finishedAt: new Date().toISOString(),
-      });
-      throw error;
+      throw makeStructuredFailureError(failureOutput);
     }
   }
 
@@ -340,10 +342,10 @@ async function dryRunStep(step, deps) {
  */
 async function executeStep(step, deps) {
   if (step.function === 'generateImage') {
-    return await (deps.generateImage || defaultGenerateImage)(step.options);
+    return await (deps.generateImage || defaultGenerateImage)(step.options, deps);
   }
   if (step.function === 'generateVideo') {
-    return await (deps.generateVideo || defaultGenerateVideo)(step.options);
+    return await (deps.generateVideo || defaultGenerateVideo)(step.options, deps);
   }
   throw new ShotFunOpenApiError(`Unknown workflow step function: ${step.function}`);
 }
@@ -377,7 +379,10 @@ function stepSidecar(step, payload) {
     serviceVersion: step.serviceVersion,
     upstream: step.upstream,
     selection: step.selection,
-    costEstimated: estimateCost([{ registryId: step.registryId }]).estimated,
+    costEstimated: estimateCost([{
+      registryId: step.registryId,
+      durationSeconds: step.options?.durationSeconds,
+    }]).estimated,
     ...payload,
   };
 }
@@ -444,16 +449,51 @@ function extractRequiredUrls(sidecar, stepId) {
  */
 function finalOutput({ plan, paths, manifest, userArtifacts = [], dryRun = false }) {
   return {
-    ok: true,
+    ok: manifest.status !== 'partial_failed' && manifest.status !== 'failed',
+    status: normalizeOutputStatus(manifest.status),
     ...(dryRun ? { dryRun: true, plan: publicPlan(plan) } : {}),
     runId: plan.runId,
     projectName: paths.projectName,
     projectSlug: paths.projectSlug,
     outputDir: paths.runDir,
     manifest: paths.manifestPath,
+    summary: summarizeSteps(manifest.steps || []),
+    steps: manifest.steps,
     userArtifacts,
+    failures: manifest.failures,
     cost: manifest.cost,
   };
+}
+
+async function finishFailedRun({ plan, paths, manifest, sidecars, failedStepId, error }) {
+  const userArtifacts = buildUserArtifacts(sidecars.filter((sidecar) => sidecar.ok === true));
+  const steps = sidecars.map(summaryFromSidecar);
+  const succeededCount = sidecars.filter((sidecar) => sidecar.status === 'success').length;
+  const status = succeededCount > 0 ? 'partial_failed' : 'failed';
+  const failures = sidecars
+    .filter((sidecar) => sidecar.status === 'failed')
+    .map((sidecar) => ({
+      stepId: sidecar.stepId,
+      name: sidecar.name,
+      taskNo: sidecar.taskNo,
+      error: sidecar.message || error.message,
+      details: sidecar.details,
+      recoverable: sidecar.recoverable,
+    }));
+  const finalManifest = {
+    ...manifest,
+    ok: false,
+    status,
+    failedSteps: [failedStepId],
+    finishedAt: new Date().toISOString(),
+    steps,
+    userArtifacts,
+    failures,
+    error: error.message,
+  };
+  await writeManifest(paths.runDir, finalManifest);
+  await writeProjectRunSummary(paths, finalManifest);
+  return finalOutput({ plan, paths, manifest: finalManifest, userArtifacts });
 }
 
 /**
@@ -493,6 +533,22 @@ function summaryFromSidecar(sidecar) {
     resultUrls: sidecar.resultUrls,
     assetRefs: sidecar.assetRefs,
     inputHash: sidecar.inputHash,
+    error: sidecar.message,
+    details: sidecar.details,
+    recoverable: sidecar.recoverable,
+  };
+}
+
+function normalizeOutputStatus(status) {
+  if (status === 'success') return 'succeeded';
+  return status;
+}
+
+function summarizeSteps(steps = []) {
+  return {
+    total: steps.length,
+    succeeded: steps.filter((step) => step.status === 'success').length,
+    failed: steps.filter((step) => step.status === 'failed').length,
   };
 }
 
@@ -517,7 +573,7 @@ function normalizeOptions(options = {}) {
     imageInput: options.imageInput || {},
     videoInput: options.videoInput || {},
     negativePrompt: options.negativePrompt || '',
-    assetMode: options.assetMode || 'none',
+    assetMode: options.assetMode,
     aspectRatio: options.aspectRatio || '16:9',
     imageResolution: options.imageResolution || '2K',
     videoResolution: options.videoResolution || '720p',

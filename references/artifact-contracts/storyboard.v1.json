@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shotfun://artifact-contracts/storyboard/v1",
+  "artifactKind": "storyboard",
+  "version": 1,
+  "jsonSchema": {
+    "type": "object",
+    "required": ["use_default_clothing", "change_clothing_reason", "chapters"],
+    "properties": {
+      "use_default_clothing": {
+        "type": ["boolean", "string"],
+        "enum": [true, false, "true", "false"]
+      },
+      "change_clothing_reason": {
+        "type": "string",
+        "minLength": 1
+      },
+      "chapters": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1,
+        "items": {
+          "type": "object",
+          "required": ["chapter_number", "chapter_title", "scenes"],
+          "properties": {
+            "chapter_number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "chapter_title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scenes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "narrator_instructions",
+                  "voice_content",
+                  "characters",
+                  "set",
+                  "props"
+                ],
+                "properties": {
+                  "scene_number": {
+                    "type": "string",
+                    "pattern": "^EP\\d{2,}_SC\\d{2,}$"
+                  },
+                  "scene_title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scene_type": {
+                    "type": "string",
+                    "enum": ["高燃场面", "对白场面", "动作场面", "环境场面"]
+                  },
+                  "duration": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 15
+                  },
+                  "sound_effects": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "narrator_instructions": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "voice_type": {
+                    "type": "string",
+                    "enum": ["张嘴说话", "内心os", "旁白", "无"]
+                  },
+                  "emotion": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "voice_content": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "spatial_anchor": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scene_description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "end_state_action": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "video_description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "characters": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "set": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "props": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "use_new_set": {
+                    "type": "boolean"
+                  },
+                  "lighting": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "light_shadow": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "voice_content_translate": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "use_default_clothing": {
+                    "type": ["boolean", "string"],
+                    "enum": [true, false, "true", "false"]
+                  },
+                  "wardrobe_references": {
+                    "type": "array"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "scope": {
+        "type": "string",
+        "minLength": 1
+      },
+      "estimated_total_duration_seconds": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "wardrobe_reference_source": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "additionalProperties": false
+  },
+  "semanticChecks": [
+    "one-episode-per-file",
+    "chapter-number-matches-path",
+    "scene-numbers-match-path-episode",
+    "scene-numbers-are-unique-and-sequential"
+  ],
+  "invalidates": [
+    "storyboard-duration-confirmation",
+    "storyboard-grouping",
+    "video-prompts",
+    "group-videos",
+    "assembly"
+  ],
+  "workflowBindings": {
+    "drama-gen": {
+      "projectTypes": ["drama-gen"],
+      "pathPattern": "^分镜/storyboard-(EP\\d+)\\.json$",
+      "groupingCandidates": [
+        "视频片段/分组方案/{episode} 视频分组方案.json",
+        "视频片段/分组方案/video_group_part{episodeNumber}.json",
+        ".shotfun/runs/scene_groups/video_group_part{episodeNumber}.json"
+      ],
+      "videoPromptCandidates": [
+        "视频片段/视频提示词/{episode} 视频提示词.json",
+        "视频片段/视频提示词/video_group_prompt_part{episodeNumber}.json",
+        ".shotfun/runs/video_groups/video_group_prompt_part{episodeNumber}.json"
+      ],
+      "confirmationMirror": ".shotfun/runs/video_group_confirmation.json"
+    },
+    "redraw": {
+      "projectTypes": ["redraw", "drama-localization-redraw"],
+      "pathPattern": "^目标分镜/storyboard-(EP\\d+)\\.json$",
+      "groupingCandidates": [
+        "视频片段/分组方案/{episode} 视频分组方案.json",
+        "视频片段/分组方案/video_group_part{episodeNumber}.json",
+        ".shotfun/redraw/runs/scene_groups/video_group_part{episodeNumber}.json"
+      ],
+      "videoPromptCandidates": [
+        "视频片段/视频提示词/{episode} 视频提示词.json",
+        "视频片段/视频提示词/video_group_prompt_part{episodeNumber}.json",
+        ".shotfun/redraw/runs/video_groups/video_group_prompt_part{episodeNumber}.json"
+      ],
+      "confirmationMirror": ".shotfun/redraw/runs/video_group_confirmation.json"
+    }
+  }
+}

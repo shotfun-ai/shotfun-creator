@@ -1,6 +1,7 @@
 import { ShotFunOpenApiError } from '../core/api-client.js';
+import { resolveCurrentMemberRegion } from '../core/member-region.js';
 import { normalizeInputs } from '../core/schema-runtime.js';
-import { getTaskDefinition } from '../core/task-registry.js';
+import { resolveTaskPreset } from '../core/task-registry.js';
 import { createClient, runTask, uploadFiles } from '../core/shotfun-service.js';
 import { buildInputParams } from './input-params.js';
 
@@ -20,7 +21,7 @@ export const SERVICE_VERSION = '2026.05.14';
 export async function createAssetGroup(options = {}, deps = {}) {
   const normalized = normalizeInputs('asset', { ...options, action: 'asset-group-create' });
 
-  const task = getTaskDefinition('asset.group_create');
+  const task = resolveAssetTaskPreset('group-create', normalized, deps);
   return await runTask({
     client: normalized.dryRun ? undefined : deps.client || createClient(),
     projectCode: normalized.projectCode,
@@ -36,6 +37,8 @@ export async function createAssetGroup(options = {}, deps = {}) {
     meta: {
       category: 'asset',
       operation: 'asset-group-create',
+      taskCode: normalized.taskCode || task.taskCode,
+      region: task.region,
       serviceVersion: SERVICE_VERSION,
     },
   });
@@ -58,7 +61,7 @@ export async function createAsset(options = {}, deps = {}) {
 
   const url = normalized.url || uploadedUrl || (normalized.dryRun && normalized.file ? `https://<uploaded-from:${normalized.file}>` : undefined);
 
-  const task = getTaskDefinition('asset.create');
+  const task = resolveAssetTaskPreset('create', normalized, deps);
   return await runTask({
     client,
     projectCode: normalized.projectCode,
@@ -76,9 +79,26 @@ export async function createAsset(options = {}, deps = {}) {
     meta: {
       category: 'asset',
       operation: 'asset-create',
+      taskCode: normalized.taskCode || task.taskCode,
+      region: task.region,
       serviceVersion: SERVICE_VERSION,
       ...(normalized.file ? { sourceFile: normalized.file } : {}),
       ...(uploads ? { uploads } : {}),
     },
   });
+}
+
+function resolveAssetTaskPreset(key, normalized, deps = {}) {
+  if (normalized.taskCode) return resolveTaskPreset('asset', key);
+
+  const resolveMemberRegion = deps.resolveMemberRegion || resolveCurrentMemberRegion;
+  try {
+    const region = resolveMemberRegion({
+      environment: deps.environment,
+      readAuthState: deps.readAuthState,
+    });
+    return resolveTaskPreset('asset', key, { region });
+  } catch (error) {
+    throw new ShotFunOpenApiError(error?.message || String(error));
+  }
 }

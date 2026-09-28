@@ -4,20 +4,25 @@ import assert from 'node:assert/strict';
 
 import { createAsset, createAssetGroup } from '../../scripts/services/asset-service.js';
 
+const CN_DEPS = { resolveMemberRegion: () => 'CN' };
+
 describe('asset service', () => {
   it('builds an asset group dry-run request from the registry', async () => {
-    const result = await createAssetGroup({
-      projectCode: 'demo',
-      name: 'hero references',
-      description: 'Reference images for the hero',
-      dryRun: true,
-    });
+    const result = await createAssetGroup(
+      {
+        projectCode: 'demo',
+        name: 'hero references',
+        description: 'Reference images for the hero',
+        dryRun: true,
+      },
+      CN_DEPS,
+    );
 
     assert.equal(result.ok, true);
     assert.equal(result.dryRun, true);
     assert.equal(result.category, 'asset');
     assert.equal(result.operation, 'asset-group-create');
-    assert.equal(result.request.taskCode, 'sd_asset_group_create');
+    assert.equal(result.request.taskCode, 'agent_sd2_volengine_asset_group_create');
     assert.deepEqual(result.request.inputParams, {
       name: 'hero references',
       description: 'Reference images for the hero',
@@ -25,15 +30,18 @@ describe('asset service', () => {
   });
 
   it('builds an asset dry-run request from the registry', async () => {
-    const result = await createAsset({
-      projectCode: 'demo',
-      groupId: 123,
-      url: 'https://example.com/hero.png',
-      name: 'hero',
-      dryRun: true,
-    });
+    const result = await createAsset(
+      {
+        projectCode: 'demo',
+        groupId: 123,
+        url: 'https://example.com/hero.png',
+        name: 'hero',
+        dryRun: true,
+      },
+      CN_DEPS,
+    );
 
-    assert.equal(result.request.taskCode, 'sd_asset_create');
+    assert.equal(result.request.taskCode, 'agent_sd2_volengine_asset_create');
     assert.deepEqual(result.request.inputParams, {
       groupId: 123,
       url: 'https://example.com/hero.png',
@@ -42,15 +50,43 @@ describe('asset service', () => {
     });
   });
 
+  it('routes standalone asset tasks by the current member region', async () => {
+    const deps = { resolveMemberRegion: () => 'EN' };
+    const groupResult = await createAssetGroup(
+      {
+        projectCode: 'demo',
+        name: 'overseas references',
+        dryRun: true,
+      },
+      deps,
+    );
+    const assetResult = await createAsset(
+      {
+        projectCode: 'demo',
+        groupId: 456,
+        url: 'https://example.com/overseas.png',
+        name: 'overseas reference',
+        dryRun: true,
+      },
+      deps,
+    );
+
+    assert.equal(groupResult.request.taskCode, 'agent_sd2_volengine_asset_group_create');
+    assert.equal(assetResult.request.taskCode, 'agent_sd2_volengine_asset_create');
+  });
+
   it('builds an asset dry-run request from a local file upload plan', async () => {
-    const result = await createAsset({
-      projectCode: 'demo',
-      groupId: 123,
-      file: '/tmp/voice.m4a',
-      name: 'voice',
-      assetType: 'Audio',
-      dryRun: true,
-    });
+    const result = await createAsset(
+      {
+        projectCode: 'demo',
+        groupId: 123,
+        file: '/tmp/voice.m4a',
+        name: 'voice',
+        assetType: 'Audio',
+        dryRun: true,
+      },
+      CN_DEPS,
+    );
 
     assert.equal(result.sourceFile, '/tmp/voice.m4a');
     assert.deepEqual(result.request.inputParams, {

@@ -3,7 +3,7 @@ import { extractAssetRefs, extractResultUrls } from './api-client.js';
 /**
  * 按 Java TaskResult DTO 的字段语义，将不同服务结果归一成 Agent 侧稳定结构。
  */
-export function adaptTaskResult(task) {
+export function adaptTaskResult(task, context = {}) {
   const payload = extractResultPayload(task);
   const resultUrls = unique([
     ...extractResultUrls(task),
@@ -14,7 +14,7 @@ export function adaptTaskResult(task) {
     ...knownAssetRefs(payload),
   ]);
   const textArtifacts = knownTextArtifacts(payload);
-  const result = buildResult(payload, resultUrls, assetRefs);
+  const result = buildResult(payload, resultUrls, assetRefs, context);
   const artifacts = buildArtifacts(payload, result, textArtifacts, assetRefs);
 
   return cleanObject({
@@ -43,7 +43,31 @@ export function extractResultPayload(task) {
   return {};
 }
 
-function buildResult(payload, resultUrls, assetRefs) {
+function buildResult(payload, resultUrls, assetRefs, context = {}) {
+  const rawResponse = parseJsonObject(payload.rawResponse) || payload.rawResponse;
+  const audioCandidates = unique([
+    ...toArray(payload.resultUrl),
+    ...toArray(payload.url),
+    ...collectValues(payload.fileInfos, ['url', 'audioUrl', 'fileUrl']),
+    ...(rawResponse && typeof rawResponse === 'object' ? toArray(rawResponse.filePath) : []),
+    ...toArray(payload.videoUrl).filter(isAudioUrl),
+  ].filter(isHttpUrl));
+  const audioUrls = context.category === 'audio'
+    ? audioCandidates
+    : audioCandidates.filter(isAudioUrl);
+  if (audioUrls.length) {
+    return cleanObject({
+      type: 'audio',
+      urls: audioUrls,
+      audioInfo: payload.audioInfo,
+      success: payload.success,
+      message: payload.message,
+      consumeAmount: payload.consumeAmount,
+      duration: payload.duration ?? rawResponse?.duration,
+      originalDuration: rawResponse?.originalDuration,
+    });
+  }
+
   const imageUrls = unique([...toArray(payload.imageUrl), ...toArray(payload.images)].filter(isHttpUrl));
   if (imageUrls.length) {
     return cleanObject({
@@ -70,26 +94,28 @@ function buildResult(payload, resultUrls, assetRefs) {
     });
   }
 
-  const audioUrls = unique([
-    ...toArray(payload.url),
-    ...collectValues(payload.fileInfos, ['url', 'audioUrl', 'fileUrl']),
-  ].filter(isHttpUrl));
-  if (audioUrls.length) {
-    return cleanObject({
-      type: 'audio',
-      urls: audioUrls,
-      audioInfo: payload.audioInfo,
-      success: payload.success,
-      message: payload.message,
-    });
-  }
-
   if (isNonEmptyString(payload.content) || isNonEmptyString(payload.response)) {
     return cleanObject({
       type: 'text',
       content: payload.content ?? payload.response,
       model: payload.model,
       usage: payload.usage,
+    });
+  }
+
+  const analysisText = extractAnalysisText(payload);
+  if (analysisText !== undefined) {
+    const usage = cleanObject({
+      inputTokens: payload.inputTokens,
+      outputTokens: payload.outputTokens,
+      totalTokens: payload.totalTokens,
+      actualCost: payload.actualCost,
+      consumeAmount: payload.consumeAmount,
+    });
+    return cleanObject({
+      type: 'text',
+      content: analysisText,
+      usage: Object.keys(usage).length ? usage : undefined,
     });
   }
 
@@ -107,10 +133,11 @@ function buildResult(payload, resultUrls, assetRefs) {
     });
   }
 
-  if (payload.groupId !== undefined || payload.providerGroupId !== undefined) {
+  const groupId = payload.groupId ?? (isGroupId(payload.id) ? payload.id : undefined);
+  if (groupId !== undefined || payload.providerGroupId !== undefined) {
     return cleanObject({
       type: 'asset_group',
-      groupId: payload.groupId,
+      groupId,
       providerGroupId: payload.providerGroupId,
       groupType: payload.groupType,
     });
@@ -154,6 +181,7 @@ function buildArtifacts(payload, result, textArtifacts, assetRefs) {
 }
 
 function knownUrls(payload) {
+  const rawResponse = parseJsonObject(payload.rawResponse) || payload.rawResponse;
   return unique([
     ...toArray(payload.imageUrl),
     ...toArray(payload.images),
@@ -163,6 +191,7 @@ function knownUrls(payload) {
     ...toArray(payload.resultUrl),
     ...toArray(payload.providerUrl),
     ...toArray(payload.sourceUrl),
+    ...(rawResponse && typeof rawResponse === 'object' ? toArray(rawResponse.filePath) : []),
     ...collectValues(payload.fileInfos, ['url', 'audioUrl', 'fileUrl']),
   ].filter(isHttpUrl));
 }
@@ -178,8 +207,20 @@ function knownTextArtifacts(payload) {
   const artifacts = [];
   if (isNonEmptyString(payload.content)) artifacts.push({ name: 'content', text: payload.content });
   if (isNonEmptyString(payload.response)) artifacts.push({ name: 'response', text: payload.response });
+  const analysisText = extractAnalysisText(payload);
+  if (isNonEmptyString(analysisText)) artifacts.push({ name: 'analysisText', text: analysisText });
   if (isNonEmptyString(payload.result) && !isHttpUrl(payload.result)) artifacts.push({ name: 'result', text: payload.result });
   return artifacts;
+}
+
+function extractAnalysisText(payload) {
+  if (!payload || typeof payload !== 'object') return undefined;
+  if (typeof payload.analysisText === 'string') return payload.analysisText;
+  const rawResponse = parseJsonObject(payload.rawResponse) || payload.rawResponse;
+  if (rawResponse && typeof rawResponse === 'object' && typeof rawResponse.analysisText === 'string') {
+    return rawResponse.analysisText;
+  }
+  return undefined;
 }
 
 function collectValues(value, keys) {
@@ -224,6 +265,15 @@ function isHttpUrl(value) {
   return typeof value === 'string' && (value.startsWith('http://') || value.startsWith('https://'));
 }
 
+function isAudioUrl(value) {
+  if (!isHttpUrl(value)) return false;
+  try {
+    return /\.(mp3|wav|m4a|aac|flac|ogg|opus|wma)$/i.test(new URL(value).pathname);
+  } catch {
+    return /\.(mp3|wav|m4a|aac|flac|ogg|opus|wma)(?:[?#]|$)/i.test(value);
+  }
+}
+
 function isAssetRef(value) {
   return typeof value === 'string' && (value.startsWith('Asset://') || /^asset-[A-Za-z0-9_-]+$/.test(value));
 }
@@ -238,6 +288,10 @@ function isNonEmptyString(value) {
 
 function isPlainTextResult(payload) {
   return Object.keys(payload).length === 1 && isNonEmptyString(payload.result) && !isHttpUrl(payload.result);
+}
+
+function isGroupId(value) {
+  return typeof value === 'string' && /^group[-_][A-Za-z0-9_-]+$/.test(value.trim());
 }
 
 function unique(values) {

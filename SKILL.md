@@ -76,7 +76,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 
 1. 如果用户描述的是端到端目标或跨渠道产物，且仓库存在 `workflow-skills/README.md`，先读取匹配的 workflow skill。
 2. 如果用户描述的是一个输入输出明确的产物，先查 `task-skills/README.md` 并读取匹配的 task skill。
-3. 如果用户只需要图片、视频、音频、视频处理或资产管理中的一个原子能力，读取 `references/*.md` 并调用 `scripts/cli/*.js`。
+3. 如果用户只需要图片、视频、音频、视频分析、ASR、字幕、资产管理或余额查询中的一个原子能力，读取 `references/*.md` 并调用对应 CLI/service。
 4. 如果没有现成 workflow/task skill，先用原子服务跑通 MVP，并把缺口作为后续可新增 skill 记录。
 
 工作流 skill 可以调用 task skill；task skill 可以调用 atomic service。不要让 atomic service 反向依赖 task/workflow skill。
@@ -90,7 +90,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 | 公众号封面图 | `task-skills/wechat-cover-image.md` | `node scripts/cli/image-generate.js ...` |
 | 小红书/RedNote 图片卡片或卡片系列 | `task-skills/xhs-images-gen.md` | `node scripts/cli/image-generate.js --model gpt-image2 ...` |
 | 任意内容生成图片、促销图、培训说明图 | `task-skills/universal-content-to-image.md` | 先设计 visual brief，再 `node scripts/cli/image-generate.js --model gpt-image2 ...` |
-| 参考视频分析、抽帧和风格拆解 | `task-skills/reference-video-analysis.md` | `ffprobe` + `ffmpeg` 抽帧/contact sheet + 分析报告 |
+| 参考视频分析、抽帧和风格拆解 | `task-skills/reference-video-analysis.md` | `node scripts/cli/video-analyze.js ...` + 按需 `ffprobe` / `ffmpeg` 抽帧 |
 | 口播场景图生成 | `task-skills/talking-head-scene-image.md` | `node scripts/cli/image-generate.js ...` |
 | 真人口播风格视频 / 根据图片和口播稿生成完整口播视频 | `task-skills/scripted-talking-video.md` | 短稿走 single-shot；长稿或需穿插内容镜头时先做分镜和模型确认 |
 | 创建、检查或渲染 HyperFrames 项目 | `task-skills/hyperframes-project.md` | `node scripts/cli/run-workflow.js --workflow news-broadcast-video ...` 或 `npx --yes hyperframes@0.6.30 render ...` |
@@ -99,7 +99,15 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 | 生成或编辑图片 | `references/model-catalog.md#图片生成` | `node scripts/cli/image-generate.js ...` |
 | 将图片转成视频 | `references/model-catalog.md#视频生成图生视频` | `node scripts/cli/video-generate.js ...` |
 | 生成 TTS 或试听音色 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js ...` |
-| 视频超分或去字幕 | `references/model-catalog.md#视频处理` | `node scripts/cli/video-process.js ...` |
+| 视频去字幕 | `references/model-catalog.md#视频处理` | `node scripts/cli/video-process.js --operation subtitle-remove ...`；超分暂不支持 |
+| 视频内容理解 / 多模态分析 | `references/model-catalog.md#视频分析` | `node scripts/cli/video-analyze.js ...` |
+| 音频或视频转录 / ASR | `references/model-catalog.md#语音识别--asr` | `node scripts/cli/asr-transcribe.js ...` |
+| 生成字幕并烧录到视频 | `references/model-catalog.md#字幕生成` | `node scripts/cli/run-workflow.js --workflow video-subtitle ...` |
+| 克隆参考声音并生成语音 | `references/model-catalog.md#音频--tts` | `node scripts/cli/audio-generate.js --kind clone-direct ...`；必须有声音授权 |
+| 查询可用积分余额 | `references/calling-conventions.md#余额查询` | `node scripts/cli/account-balance.js` |
+| 批量执行同一种原子能力 | `references/calling-conventions.md#批量执行` | `node scripts/cli/batch-run.js --capability <id> --items <json-file> ...` |
+| 调用已有后端文本任务 | `references/calling-conventions.md#文本任务` | `scripts/services/chat-task-service.js` 的 `runChatTask()`；必须提供实际 taskCode |
+| 保存或修改结构化分镜 / 分组产物 | `references/calling-conventions.md#结构化产物保存` | `node scripts/cli/save-artifact.js ...`；需符合项目 manifest 和产物契约 |
 | 创建 ShotFun 素材组或素材 | `references/model-catalog.md#项目素材` | `node scripts/cli/project-assets.js ...` |
 | 生成一个短镜头视频 | `references/model-catalog.md#单镜头工作流` | `node scripts/cli/one-shot.js ...` |
 | 生成角色素材包 | 暂未实现 | 说明限制；手动组合图片/文本服务 |
@@ -130,9 +138,10 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 1. **用户已显式指定**：用户消息含具体 `--model X` 或写了 model key，直接采用，不再决策。
 2. **任务级硬约束**：根据输入特征过滤候选模型：
    - 有参考图 / `anchorPhoto` / `Asset://...` → 必须 `supports.referenceImage = true`。
-   - 要求素材模式 → 必须 `supports.assetMode = true`（目前仅 `sd-reference`）。
+   - 要求素材模式 → 必须 `supports.assetMode = true`，按 catalog 中当前模型约束选择。
    - 用户指定分辨率 1080P / 4K → 选 `defaults.resolution` 匹配的或显式 1080p 的 model。
-   - 用户指定时长 10s → 优先固定 10s 的 model（如 `ref2v-grok-cheap`）。
+   - 用户指定时长 → 校验模型的时长范围、整数约束和参考媒体限制。
+   - 真实视频生成必须显式传 `--aspect-ratio`；先从用户目标、已确认的输出规格或参考素材确认比例，不依赖 CLI 隐式默认。
 3. **场景匹配**：剩余候选按 `selection.scenarios` 与用户描述做语义匹配，命中场景的优先。
 4. **预算偏好**：
    - 用户暗示「便宜 / 草稿 / 试试」→ 选 `priceTier ∈ {low, standard}` 中推荐分最高的。
@@ -153,7 +162,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 **必须复述确认**（拦截一步，等用户回应）：
 
 - `priceTier ∈ {high, premium}`
-- model key ∈ `{sora2, *-1080p, nano-pro, nano-pro-stable, seedream5}`
+- 高分辨率或其他高成本规格，以当前 catalog 的成本和约束为准
 - 工作流多镜头 / 批量生成 / 单次任务 ≥ 5 个产物
 - 用户描述含「发布 / 上线 / 投放 / 给客户 / 给老板 / 上传到平台」
 - 单次预估 credits ≥ 12
@@ -175,7 +184,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 ### 5. 例外
 
 - 音频、视频处理、素材管理这几类 category 没有"挑模型"的语义（key 就是 kind/operation/action），按用户意图直接选对应 `--kind` / `--operation` / `--action` 即可，不需要复述。
-- 单镜头工作流的图片步骤可以默认走 `nano2`，视频步骤默认走 `seedance`，除非命中上述高成本拦截条件。
+- 单镜头工作流的图片和视频步骤由当前 registry 与任务约束共同选择；查看 dry-run 的 `modelSelection`，不沿用旧别名或旧价格。
 
 ## 当前可用的任务生成能力
 
@@ -188,13 +197,24 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 - 通过 `one-shot.js` 执行一句话生图 + 生视频。
 - 通过 `run-workflow.js --workflow single-shot` 执行单镜头工作流。
 - 通过 `project-assets.js` 创建素材组和素材。
+- 通过 `video-analyze.js` 分析视频，支持本地代理和长视频分段。
+- 通过 `asr-transcribe.js` 转录音频或视频。
+- 通过 `run-workflow.js --workflow video-subtitle` 执行 ASR、生成 SRT 和字幕烧录。
+- 通过 `audio-generate.js --kind clone-direct` 一次完成临时音色克隆和语音合成。
+- 通过 `account-balance.js` 查询 OpenAPI 可用积分；查询失败不等于余额不足。
+- 通过 `batch-run.js` 批量调用 schema 中可批处理的服务，保留失败项和恢复信息。
+- 通过 `chat-task-service.js` 调用已知后端文本任务，使用 UTF-8 base64 的 `userMessage` 协议。
+- 通过 `save-artifact.js` 按契约保存分镜、分组计划等产物；通过 `model-json-result.js` 解析和审查模型 JSON。
+- 通过 `supplement-video-service.js` 提交、等待和导出补镜；通过 `scripts/media/compatible-video-assembly.js` 合成兼容视频。
+
+本地视频代理、字幕烧录及视频拼接需要 `ffmpeg` / `ffprobe`。会员区域默认 `CN`，国际账号在私有环境配置中设置 `SHOTFUN_REGION=EN`。桌面宿主注入登录态时仍须验证账号区域，不可用手动配置绕过。
 
 ## 批量任务执行经验
 
 多图生成时不要串行执行 `image-generate.js --wait` 等完一张再提交下一张。推荐流程：
 
 1. 先为每张图生成独立 prompt、参考图 URL 和 sidecar JSON。
-2. 并发提交创建任务，默认并发度使用 `SHOTFUN_CONCURRENCY`；未配置时建议 `3`，高成本模型或网络不稳时降到 `2`。
+2. 优先用 `batch-run.js` 并发执行，显式设置 `--concurrency 3` 或 `SHOTFUN_CONCURRENCY=3`；运行时默认/最大并发度为 50，高成本模型或网络不稳时降到 `2`。
 3. 记录每个任务的 `taskNo`、输入 prompt、参考图 URL、模型、项目名和本地 sidecar 路径。
 4. 统一轮询所有 `taskNo` 到终态，成功后再下载或整理远程 URL。
 5. 单个任务超时但后端仍是 `RUNNING` 时，不要重新提交扣费；继续用 `taskNo` 查询或恢复。
@@ -215,7 +235,7 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 - `short-drama`：把故事、角色、分镜、图片、视频和处理串成一个可恢复流程。
 - `character-pack`：多视角一致角色素材。
 - `video-scene`：包含多个协同镜头的单场景。
-- 通过 `--fetch-remote` 下载远程产物。
+- 工作流 `--fetch-remote` 仍未实现；单能力媒体任务使用 `--wait` 后默认下载产物并返回本地路径。
 - 导出可分享的 manifest 脱敏版本，隐藏私有/签名 URL。
 - `scripts/core/task-registry.js` 中的价格只作为模型决策快照；用户询价以 `references/pricing.md` 为准。
 
@@ -299,20 +319,22 @@ node {baseDir}/scripts/cli/video-generate.js \
   --project-code <project-name> \
   --prompt "Animate this character with a slow confident walk" \
   --image-url "https://example.com/character.png" \
-  --model seedance \
+  --model minimax-h3-768p-cheap \
+  --aspect-ratio 16:9 \
   --asset-mode none \
   --wait \
   --agent-output
 ```
 
-当请求需要素材模式参考行为时，使用 `sd-reference`：
+当请求需要素材模式参考行为时，使用支持 asset 模式的模型，例如 `sd2.0-720p`：
 
 ```bash
 node {baseDir}/scripts/cli/video-generate.js \
   --project-code <project-name> \
   --prompt "Animate this character, preserve identity" \
   --image-url "https://example.com/character.png" \
-  --model sd-reference \
+  --model sd2.0-720p \
+  --aspect-ratio 16:9 \
   --wait \
   --agent-output
 ```
@@ -336,8 +358,10 @@ node {baseDir}/scripts/cli/audio-generate.js \
 ```bash
 node {baseDir}/scripts/cli/audio-generate.js \
   --project-code <project-name> \
-  --kind clone \
+  --kind clone-direct \
   --voice-url "https://example.com/voice.mp3" \
+  --clone-name Narrator \
+  --voice-prefix narrator \
   --text "你好，这是克隆音色后的语音生成测试。" \
   --wait \
   --agent-output
@@ -348,13 +372,13 @@ node {baseDir}/scripts/cli/audio-generate.js \
 ```bash
 node {baseDir}/scripts/cli/video-process.js \
   --project-code <project-name> \
-  --operation upscale \
+  --operation subtitle-remove \
   --video-url "https://example.com/input.mp4" \
   --wait \
   --agent-output
 ```
 
-常用 `--operation` 值：`upscale`、`subtitle-remove`。
+当前 `--operation` 仅支持 `subtitle-remove`；不要调用已移除的 `upscale`。
 
 ### 项目素材
 

@@ -33,7 +33,7 @@ Optional:
 - `contactSheetColumns`: default 4-6.
 - `targetWorkflow`: e.g. `script-to-sd2-talking-video`.
 - `asrMode`: `auto`, `local`, `cloud`, or `off`. Default `auto`.
-- `asrProvider`: provider key for cloud ASR. Placeholder until a cloud ASR service is registered.
+- `asrProvider`: use the registered ShotFun ASR service for cloud transcription; other providers require explicit local configuration.
 - `language`: optional language hint such as `zh`, `en`, or `auto`.
 - `transcriptOnly`: if true, extract audio and transcribe without doing detailed visual analysis.
 
@@ -45,7 +45,8 @@ Use local tools when available:
 - `ffmpeg`: frame extraction, scene sampling, contact sheet generation, optional clipping.
 - `yt-dlp` or equivalent downloader: only when permitted and needed for platform URLs.
 - Local ASR, when available: `faster-whisper`, `whisper.cpp`, `whisper` CLI, or another configured local transcriber.
-- Cloud ASR placeholder: a future project service/CLI should accept an audio file or URL and return transcript segments.
+- ShotFun cloud ASR: `scripts/cli/asr-transcribe.js` accepts local/remote audio or video and archives the transcription JSON.
+- ShotFun video analysis: `scripts/cli/video-analyze.js` supports direct URLs, local proxies, chunked analysis, and custom prompts. Read the model catalog and confirm costs before paid execution.
 
 Do not use private cookies, credentials, or platform scraping workarounds unless the user explicitly provides permission and the workflow allows it.
 
@@ -97,11 +98,11 @@ ffmpeg -y -i <video> \
 ```
 
 7. Run ASR:
-   - `auto`: use local ASR if available; otherwise record `asrStatus: skipped` with `reason: no local ASR and cloud ASR not configured`.
+   - `auto`: use local ASR if available; otherwise use ShotFun cloud ASR when the API key and cost approval are available. If neither is available, record the reason for skipping.
    - `local`: require a local ASR command; if unavailable, mark ASR failed/skipped and continue visual analysis.
-   - `cloud`: call the future cloud ASR service placeholder; until implemented, mark ASR skipped with `reason: cloud ASR service not configured`.
+   - `cloud`: call `asr-transcribe.js`; if authentication or cost approval is missing, ask for the missing prerequisite or record ASR as skipped, not successful.
    - `off`: skip ASR.
-8. Inspect contact sheets, frames, and transcript when available.
+8. Inspect contact sheets, frames, and transcript when available. For model-based video understanding, use `video-analyze.js` with an approved model from the catalog; structured analysis can use `references/prompts/video_understanding.v2.prompt.md` via `--prompt-file`.
 9. Write `analysis.md` and optional `analysis.json`.
 10. Return paths and the style summary.
 
@@ -125,19 +126,23 @@ whisper-cli -f audio.wav \
   -of transcript
 ```
 
-Cloud ASR placeholder contract, to be implemented later:
+ShotFun cloud ASR planning and execution:
 
 ```bash
 node scripts/cli/asr-transcribe.js \
   --audio-file audio.wav \
-  --provider <asr-provider> \
-  --language <language-or-auto> \
-  --output-json transcript.json \
-  --output-srt transcript.srt \
-  --output-text transcript.txt
+  --project-name reference-video-analysis \
+  --dry-run
+
+# Run only after cost approval. This CLI waits for the task by default.
+node scripts/cli/asr-transcribe.js \
+  --audio-file audio.wav \
+  --project-name reference-video-analysis
 ```
 
-Expected cloud/local ASR output:
+The cloud CLI returns a manifest and `userArtifacts` with local transcription JSON paths. Normalize its provider-specific result into the analysis package below; it does not directly create all these files. Use the subtitle workflow if an SRT is needed.
+
+Expected analysis-package output:
 
 - `audio.wav`: extracted mono 16 kHz audio.
 - `transcript.json`: segment-level transcript with timestamps.

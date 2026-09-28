@@ -3,6 +3,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import path from 'node:path';
 
 import { getTaskDefinition } from './task-registry.js';
+import { runWithGlobalConcurrencyPermit } from './global-concurrency.js';
 
 /**
  * 工作流运行时的通用工具。
@@ -12,12 +13,18 @@ import { getTaskDefinition } from './task-registry.js';
  */
 const SIGNED_URL_PARAMS = [/^X-Amz-/i, /^Signature$/i, /^Expires$/i, /^token$/i, /^sig$/i];
 const LOG_EVENT_LIMIT_BYTES = 4096;
+const DEFAULT_WORKFLOW_CONCURRENCY = 50;
+const MAX_WORKFLOW_CONCURRENCY = 50;
 
 /**
  * 创建一个简单的 Promise 并发限制器，用于后续多 step 并行扩展。
  */
-export function createLimiter(concurrency = Number(process.env.SHOTFUN_CONCURRENCY || 3)) {
-  const limit = Math.max(1, Number(concurrency) || 1);
+export function createLimiter(concurrency = Number(process.env.SHOTFUN_CONCURRENCY || DEFAULT_WORKFLOW_CONCURRENCY)) {
+  const parsedConcurrency = Number(concurrency);
+  const limit = Math.min(
+    MAX_WORKFLOW_CONCURRENCY,
+    Math.max(1, Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? parsedConcurrency : DEFAULT_WORKFLOW_CONCURRENCY),
+  );
   const queue = [];
   let active = 0;
 
@@ -26,7 +33,7 @@ export function createLimiter(concurrency = Number(process.env.SHOTFUN_CONCURREN
     active += 1;
     const { task, resolve, reject } = queue.shift();
     Promise.resolve()
-      .then(task)
+      .then(() => runWithGlobalConcurrencyPermit(task))
       .then(resolve, reject)
       .finally(() => {
         active -= 1;
@@ -47,15 +54,35 @@ export function createLimiter(concurrency = Number(process.env.SHOTFUN_CONCURREN
 export function estimateCost(steps = []) {
   const items = steps.map((step) => {
     const task = getTaskDefinition(step.registryId);
-    const count = Number(step.count || 1);
-    const pricePerCall = Number(task.price?.pricePerCall || 0);
+    const count = Number(step.count ?? 1);
+    const unitCredits = Number(task.price?.credits ?? task.price?.pricePerCall ?? 0);
+    const priceUnit = String(task.price?.unit || 'per_call');
+    const durationSeconds = optionalNonNegativeNumber(step.durationSeconds);
+    const explicitTotalDurationSeconds = optionalNonNegativeNumber(step.totalDurationSeconds);
+    let totalDurationSeconds = null;
+    let billableQuantity = count;
+    if (task.category === 'video' && priceUnit === 'per_second') {
+      totalDurationSeconds = explicitTotalDurationSeconds ?? (durationSeconds === null ? null : durationSeconds * count);
+      if (totalDurationSeconds === null || totalDurationSeconds <= 0) {
+        throw new Error(
+          `Video cost estimate for ${step.registryId} requires durationSeconds or totalDurationSeconds.`,
+        );
+      }
+      billableQuantity = totalDurationSeconds;
+    }
     return {
       registryId: step.registryId,
       count,
-      pricePerCall,
-      estimated: roundMoney(count * pricePerCall),
+      unitCredits,
+      pricePerCall: unitCredits,
+      priceUnit,
+      durationSeconds,
+      totalDurationSeconds,
+      billableQuantity,
+      estimated: roundMoney(billableQuantity * unitCredits),
       currency: task.price?.currency || 'CNY',
       priceTier: task.price?.priceTier,
+      priceVerified: Boolean(task.price?.verified),
     };
   });
   const currency = items[0]?.currency || 'CNY';
@@ -64,6 +91,12 @@ export function estimateCost(steps = []) {
     currency,
     items,
   };
+}
+
+function optionalNonNegativeNumber(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
 /**

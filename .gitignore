@@ -5,6 +5,7 @@
 .env.*
 !.env.example
 .shotfun-agent/
+.shotfun/
 
 # Local generated outputs
 shotfun-output/

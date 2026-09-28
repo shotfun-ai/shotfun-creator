@@ -13,6 +13,7 @@ import {
 
 const tempDirs = [];
 const originalCostThreshold = process.env.SHOTFUN_CONFIRM_COST_ABOVE;
+const cnDeps = { resolveMemberRegion: () => 'CN' };
 
 describe('single-shot workflow', () => {
   afterEach(async () => {
@@ -23,13 +24,16 @@ describe('single-shot workflow', () => {
   it('writes a dry-run manifest and planned step sidecars', async () => {
     const outputDir = await makeTempDir();
 
-    const result = await runSingleShotWorkflow({
-      projectCode: 'demo',
-      prompt: 'A neon lake at sunrise',
-      dryRun: true,
-      runId: 'run-001',
-      outputDir,
-    });
+    const result = await runSingleShotWorkflow(
+      {
+        projectCode: 'demo',
+        prompt: 'A neon lake at sunrise',
+        dryRun: true,
+        runId: 'run-001',
+        outputDir,
+      },
+      cnDeps,
+    );
 
     assert.equal(result.ok, true);
     assert.equal(result.dryRun, true);
@@ -56,22 +60,28 @@ describe('single-shot workflow', () => {
     assert.equal(imageStep.registryId, 'image.gpt_image2');
     assert.equal(imageStep.selection.selected, 'image.gpt_image2');
     assert.equal(imageStep.request.inputParams.prompt, 'A neon lake at sunrise');
-    assert.equal(videoStep.registryId, 'video.sd2_fast_720p');
-    assert.equal(videoStep.selection.selected, 'video.sd2_fast_720p');
+    assert.equal(videoStep.registryId, 'video.sd2_720p_cheap');
+    assert.equal(videoStep.selection.selected, 'video.sd2_720p_cheap');
+    assert.deepEqual(videoStep.request.inputParams.imageUrls, [
+      'https://example.invalid/shotfun/planned-image.png',
+    ]);
     assert.deepEqual(videoStep.upstream, ['01-image']);
   });
 
   it('groups dry-run output under project name and writes project summaries', async () => {
     const outputDir = await makeTempDir();
 
-    const result = await runSingleShotWorkflow({
-      projectCode: 'demo',
-      projectName: '雨夜短片',
-      prompt: 'A rainy neon alley',
-      dryRun: true,
-      runId: 'run-project-001',
-      outputDir,
-    });
+    const result = await runSingleShotWorkflow(
+      {
+        projectCode: 'demo',
+        projectName: '雨夜短片',
+        prompt: 'A rainy neon alley',
+        dryRun: true,
+        runId: 'run-project-001',
+        outputDir,
+      },
+      cnDeps,
+    );
 
     const projectDir = path.join(outputDir, 'projects', '雨夜短片');
     assert.equal(result.projectName, '雨夜短片');
@@ -97,13 +107,16 @@ describe('single-shot workflow', () => {
       outputDir,
     });
     const runDir = path.join(outputDir, 'projects', 'default', 'runs', 'run-002');
-    await runSingleShotWorkflow({
-      projectCode: 'demo',
-      prompt: 'A mountain temple',
-      dryRun: true,
-      runId: 'run-002',
-      outputDir,
-    });
+    await runSingleShotWorkflow(
+      {
+        projectCode: 'demo',
+        prompt: 'A mountain temple',
+        dryRun: true,
+        runId: 'run-002',
+        outputDir,
+      },
+      cnDeps,
+    );
     await writeJson(path.join(runDir, 'steps', '01-image.json'), {
       ok: true,
       status: 'success',
@@ -153,6 +166,55 @@ describe('single-shot workflow', () => {
     assert.equal(result.resultUrls, undefined);
   });
 
+  it('returns successful image artifacts when video generation fails', async () => {
+    const outputDir = await makeTempDir();
+    let failureOutput;
+
+    try {
+      await runSingleShotWorkflow(
+        {
+          projectCode: 'demo',
+          prompt: 'A mountain temple',
+          runId: 'run-partial-001',
+          outputDir,
+          confirm: true,
+        },
+        {
+          generateImage: async () => ({
+            ok: true,
+            status: 'success',
+            resultUrls: ['https://cdn.example.com/temple.png'],
+            taskNo: 'task-image-001',
+          }),
+          generateVideo: async () => {
+            const error = new Error('积分不足');
+            error.details = { code: 402, msg: 'balance not enough' };
+            throw error;
+          },
+        },
+      );
+      assert.fail('expected workflow to fail with structured output');
+    } catch (error) {
+      failureOutput = error.output;
+    }
+
+    assert.equal(failureOutput.ok, false);
+    assert.equal(failureOutput.status, 'partial_failed');
+    assert.deepEqual(failureOutput.summary, { total: 2, succeeded: 1, failed: 1 });
+    assert.equal(failureOutput.steps[0].taskNo, 'task-image-001');
+    assert.equal(failureOutput.steps[0].resultUrls[0], 'https://cdn.example.com/temple.png');
+    assert.equal(failureOutput.steps[1].status, 'failed');
+    assert.equal(failureOutput.steps[1].taskNo, undefined);
+    assert.equal(failureOutput.failures[0].error, '积分不足');
+    assert.equal(failureOutput.userArtifacts[0].kind, 'image');
+    assert.equal(failureOutput.userArtifacts[0].url, 'https://cdn.example.com/temple.png');
+
+    const manifest = await readJson(path.join(outputDir, 'projects', 'default', 'runs', 'run-partial-001', 'manifest.json'));
+    assert.equal(manifest.status, 'partial_failed');
+    assert.equal(manifest.steps[0].taskNo, 'task-image-001');
+    assert.equal(manifest.userArtifacts[0].url, 'https://cdn.example.com/temple.png');
+  });
+
   it('refuses resume when the workflow version changed', async () => {
     const outputDir = await makeTempDir();
     const runDir = path.join(outputDir, 'projects', 'default', 'runs', 'run-003');
@@ -180,13 +242,16 @@ describe('single-shot workflow', () => {
     process.env.SHOTFUN_CONFIRM_COST_ABOVE = '-1';
     const outputDir = await makeTempDir();
 
-    const result = await runSingleShotWorkflow({
-      projectCode: 'demo',
-      prompt: 'A rainy alley',
-      dryRun: true,
-      runId: 'run-004',
-      outputDir,
-    });
+    const result = await runSingleShotWorkflow(
+      {
+        projectCode: 'demo',
+        prompt: 'A rainy alley',
+        dryRun: true,
+        runId: 'run-004',
+        outputDir,
+      },
+      cnDeps,
+    );
 
     assert.equal(result.ok, true);
     assert.equal(result.dryRun, true);

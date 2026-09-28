@@ -2,12 +2,20 @@
 /**
  * 工作流 CLI：解析通用工作流参数并路由到具体工作流实现。
  */
-import process from 'node:process';
+import process from "node:process";
 
-import { ShotFunOpenApiError } from '../core/api-client.js';
-import { parseBoolean, parseJson, parseNumber, takeOption, writeJson } from '../core/shotfun-service.js';
-import { runNewsBroadcastVideoWorkflow } from '../workflows/news-broadcast-video-workflow.js';
-import { runSingleShotWorkflow } from '../workflows/single-shot-workflow.js';
+import { ShotFunOpenApiError } from "../core/api-client.js";
+import {
+  formatAgentFailureOutput,
+  parseBoolean,
+  parseJson,
+  parseNumber,
+  takeOption,
+  writeJson,
+} from "../core/shotfun-service.js";
+import { runNewsBroadcastVideoWorkflow } from "../workflows/news-broadcast-video-workflow.js";
+import { runSingleShotWorkflow } from "../workflows/single-shot-workflow.js";
+import { runVideoSubtitleWorkflow } from "../workflows/video-subtitle-workflow.js";
 
 function printUsage() {
   console.log(`ShotFun workflow runner
@@ -15,9 +23,11 @@ function printUsage() {
 Usage:
   node run-workflow.js --workflow single-shot --prompt <text> [options]
   node run-workflow.js --workflow news-broadcast-video --input-file <json> [options]
+  node run-workflow.js --workflow video-subtitle --video-url <mp4-url> [options]
+  node run-workflow.js --workflow video-subtitle --video-file <local-mp4> [options]
 
 Options:
-  --workflow <name>           single-shot or news-broadcast-video. Default: single-shot.
+  --workflow <name>           single-shot, news-broadcast-video, or video-subtitle. Default: single-shot.
   --prompt <text>             User goal or shot prompt.
   --project-code <name>       ShotFun project name passed as OpenAPI projectCode. Default: default.
   --project-name <name>       Local project folder name for grouping multiple runs.
@@ -67,6 +77,16 @@ News broadcast video options:
   --height <n>                Composition height. Default: 1920.
   --fps <n>                   Composition fps metadata. Default: 30.
 
+Video subtitle options:
+  --video-url <url>            Source video URL. Download first, extract audio, upload audio, then use uploaded audio URL for ASR.
+  --video-file <path>          Local source video. Extract audio, upload audio, then use uploaded audio URL for ASR.
+  --storyboard-text <text>     Storyboard/dialogue text passed into SRT generation.
+  --storyboard-file <path>     Storyboard file passed into SRT generation.
+  --no-burn-subtitles          Stop after writing SRT; skip local ffmpeg burn-in.
+  --font-name <name>           Burned subtitle font. Default: Microsoft YaHei.
+  --font-size <n>              Burned subtitle size. Default: 18.
+  --margin-v <n>               Burned subtitle bottom margin. Default: 48.
+
 Single-shot options:
   --image-url <url>           Existing image URL. Can be repeated; skips image generation.
   --image-ref <ref>           Existing Asset:// reference. Can be repeated.
@@ -95,8 +115,12 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return printUsage();
   let result;
-  if (options.workflow === 'single-shot') result = await runSingleShotWorkflow(options);
-  else if (options.workflow === 'news-broadcast-video') result = await runNewsBroadcastVideoWorkflow(options);
+  if (options.workflow === "single-shot")
+    result = await runSingleShotWorkflow(options);
+  else if (options.workflow === "news-broadcast-video")
+    result = await runNewsBroadcastVideoWorkflow(options);
+  else if (options.workflow === "video-subtitle")
+    result = await runVideoSubtitleWorkflow(options);
   else throw new ShotFunOpenApiError(`Unknown workflow: ${options.workflow}`);
   writeJson(result);
 }
@@ -106,7 +130,7 @@ async function main() {
  */
 function parseArgs(args) {
   const options = {
-    workflow: 'single-shot',
+    workflow: "single-shot",
     imageUrls: [],
     imageRefs: [],
     imageFiles: [],
@@ -123,73 +147,138 @@ function parseArgs(args) {
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg === '--dry-run') options.dryRun = true;
-    else if (arg === '--confirm') options.confirm = true;
-    else if (arg === '--force-resume') options.forceResume = true;
-    else if (arg === '--fetch-remote') options.fetchRemote = true;
-    else if (arg === '--keep-raw') options.keepRaw = true;
-    else if (arg === '--generate-audio') options.generateAudio = true;
-    else if (arg === '--render') options.render = true;
-    else if (arg === '--no-draft') options.draft = false;
-    else if (arg === '--allow-historical-input') options.allowHistoricalInput = true;
-    else if (arg === '--use-shotfun-tts') options.useShotfunTts = true;
-    else if (arg === '--confirmation-plan-only') options.confirmationPlanOnly = true;
-    else if (arg === '--approve-confirmation-plan') options.approveConfirmationPlan = true;
-    else if (arg === '--approve-audience-and-style') options.approveAudienceAndStyle = true;
-    else if (arg === '--approve-story-plan') options.approveStoryPlan = true;
-    else if (arg === '--approve-tts-preview') options.approveTtsPreview = true;
-    else if (arg === '--approve-narration-audio') options.approveNarrationAudio = true;
-    else if (arg === '--approve-bgm-style') options.approveBgmStyle = true;
-    else if (arg === '--approve-visual-prompt-plan') options.approveVisualPromptPlan = true;
-    else if (arg === '--approve-bgm-preview') options.approveBgmPreview = true;
-    else if (arg === '--approve-story-visuals') options.approveStoryVisuals = true;
-    else if (arg === '--approve-hyperframes-project') options.approveHyperframesProject = true;
-    else if (arg === '--audience-profile') options.audienceProfile = takeOption(args, i++, arg);
-    else if (arg === '--visual-style-preset') options.visualStylePreset = takeOption(args, i++, arg);
-    else if (arg === '--visual-style-note') options.visualStyleNote = takeOption(args, i++, arg);
-    else if (arg === '--visual-grammar-library') options.visualGrammarLibraryFile = takeOption(args, i++, arg);
-    else if (arg === '--bgm-style') options.bgmStyle = takeOption(args, i++, arg);
-    else if (arg === '--generate-story-visuals') options.generateStoryVisuals = true;
-    else if (arg === '--no-generate-story-visuals') options.generateStoryVisuals = false;
-    else if (arg === '--visual-model') options.visualModel = takeOption(args, i++, arg);
-    else if (arg === '--visual-aspect-ratio') options.visualAspectRatio = takeOption(args, i++, arg);
-    else if (arg === '--visual-resolution') options.visualResolution = takeOption(args, i++, arg);
-    else if (arg === '--visual-timeout-ms') options.visualTimeoutMs = parseNumber(takeOption(args, i++, arg), arg);
-    else if (arg === '--workflow') options.workflow = takeOption(args, i++, arg);
-    else if (arg === '--prompt') options.prompt = takeOption(args, i++, arg);
-    else if (arg === '--input-file') options.inputFile = takeOption(args, i++, arg);
-    else if (arg === '--project-code') options.projectCode = takeOption(args, i++, arg);
-    else if (arg === '--project-name') options.projectName = takeOption(args, i++, arg);
-    else if (arg === '--project-slug') options.projectSlug = takeOption(args, i++, arg);
-    else if (arg === '--run-id') options.runId = takeOption(args, i++, arg);
-    else if (arg === '--resume') options.resumeRunId = takeOption(args, i++, arg);
-    else if (arg === '--output-dir') options.outputDir = takeOption(args, i++, arg);
-    else if (arg === '--image-url') options.imageUrls.push(takeOption(args, i++, arg));
-    else if (arg === '--image-ref') options.imageRefs.push(takeOption(args, i++, arg));
-    else if (arg === '--image-file') options.imageFiles.push(takeOption(args, i++, arg));
-    else if (arg === '--image-model') options.imageModel = takeOption(args, i++, arg);
-    else if (arg === '--video-model') options.videoModel = takeOption(args, i++, arg);
-    else if (arg === '--budget') options.budget = takeOption(args, i++, arg);
-    else if (arg === '--image-scenario') options.imageScenario = takeOption(args, i++, arg);
-    else if (arg === '--video-scenario') options.videoScenario = takeOption(args, i++, arg);
-    else if (arg === '--image-prompt') options.imagePrompt = takeOption(args, i++, arg);
-    else if (arg === '--video-prompt') options.videoPrompt = takeOption(args, i++, arg);
-    else if (arg === '--negative-prompt') options.negativePrompt = takeOption(args, i++, arg);
-    else if (arg === '--asset-mode') options.assetMode = takeOption(args, i++, arg);
-    else if (arg === '--aspect-ratio') options.aspectRatio = takeOption(args, i++, arg);
-    else if (arg === '--image-resolution') options.imageResolution = takeOption(args, i++, arg);
-    else if (arg === '--video-resolution') options.videoResolution = takeOption(args, i++, arg);
-    else if (arg === '--duration-seconds') options.durationSeconds = parseNumber(takeOption(args, i++, arg), arg);
-    else if (arg === '--width') options.width = parseNumber(takeOption(args, i++, arg), arg);
-    else if (arg === '--height') options.height = parseNumber(takeOption(args, i++, arg), arg);
-    else if (arg === '--fps') options.fps = parseNumber(takeOption(args, i++, arg), arg);
-    else if (arg === '--voice-platform') options.voicePlatform = takeOption(args, i++, arg);
-    else if (arg === '--voice-name') options.voiceName = takeOption(args, i++, arg);
-    else if (arg === '--voice-id') options.voiceId = takeOption(args, i++, arg);
-    else if (arg === '--generate-audio-value') options.generateAudio = parseBoolean(takeOption(args, i++, arg));
-    else if (arg === '--image-input') options.imageInput = parseJson(takeOption(args, i++, arg), arg);
-    else if (arg === '--video-input') options.videoInput = parseJson(takeOption(args, i++, arg), arg);
+    if (arg === "--help" || arg === "-h") options.help = true;
+    else if (arg === "--dry-run") options.dryRun = true;
+    else if (arg === "--confirm") options.confirm = true;
+    else if (arg === "--force-resume") options.forceResume = true;
+    else if (arg === "--fetch-remote") options.fetchRemote = true;
+    else if (arg === "--keep-raw") options.keepRaw = true;
+    else if (arg === "--generate-audio") options.generateAudio = true;
+    else if (arg === "--render") options.render = true;
+    else if (arg === "--no-draft") options.draft = false;
+    else if (arg === "--no-burn-subtitles") options.burnSubtitles = false;
+    else if (arg === "--burn-subtitles") options.burnSubtitles = true;
+    else if (arg === "--allow-historical-input")
+      options.allowHistoricalInput = true;
+    else if (arg === "--use-shotfun-tts") options.useShotfunTts = true;
+    else if (arg === "--confirmation-plan-only")
+      options.confirmationPlanOnly = true;
+    else if (arg === "--approve-confirmation-plan")
+      options.approveConfirmationPlan = true;
+    else if (arg === "--approve-audience-and-style")
+      options.approveAudienceAndStyle = true;
+    else if (arg === "--approve-story-plan") options.approveStoryPlan = true;
+    else if (arg === "--approve-tts-preview") options.approveTtsPreview = true;
+    else if (arg === "--approve-narration-audio")
+      options.approveNarrationAudio = true;
+    else if (arg === "--approve-bgm-style") options.approveBgmStyle = true;
+    else if (arg === "--approve-visual-prompt-plan")
+      options.approveVisualPromptPlan = true;
+    else if (arg === "--approve-bgm-preview") options.approveBgmPreview = true;
+    else if (arg === "--approve-story-visuals")
+      options.approveStoryVisuals = true;
+    else if (arg === "--approve-hyperframes-project")
+      options.approveHyperframesProject = true;
+    else if (arg === "--audience-profile")
+      options.audienceProfile = takeOption(args, i++, arg);
+    else if (arg === "--visual-style-preset")
+      options.visualStylePreset = takeOption(args, i++, arg);
+    else if (arg === "--visual-style-note")
+      options.visualStyleNote = takeOption(args, i++, arg);
+    else if (arg === "--visual-grammar-library")
+      options.visualGrammarLibraryFile = takeOption(args, i++, arg);
+    else if (arg === "--bgm-style")
+      options.bgmStyle = takeOption(args, i++, arg);
+    else if (arg === "--generate-story-visuals")
+      options.generateStoryVisuals = true;
+    else if (arg === "--no-generate-story-visuals")
+      options.generateStoryVisuals = false;
+    else if (arg === "--visual-model")
+      options.visualModel = takeOption(args, i++, arg);
+    else if (arg === "--visual-aspect-ratio")
+      options.visualAspectRatio = takeOption(args, i++, arg);
+    else if (arg === "--visual-resolution")
+      options.visualResolution = takeOption(args, i++, arg);
+    else if (arg === "--visual-timeout-ms")
+      options.visualTimeoutMs = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--workflow")
+      options.workflow = takeOption(args, i++, arg);
+    else if (arg === "--prompt") options.prompt = takeOption(args, i++, arg);
+    else if (arg === "--input-file")
+      options.inputFile = takeOption(args, i++, arg);
+    else if (arg === "--video-url")
+      options.videoUrl = takeOption(args, i++, arg);
+    else if (arg === "--video-file")
+      options.videoFile = takeOption(args, i++, arg);
+    else if (arg === "--storyboard-text")
+      options.storyboardText = takeOption(args, i++, arg);
+    else if (arg === "--storyboard-file")
+      options.storyboardFile = takeOption(args, i++, arg);
+    else if (arg === "--project-code")
+      options.projectCode = takeOption(args, i++, arg);
+    else if (arg === "--project-name")
+      options.projectName = takeOption(args, i++, arg);
+    else if (arg === "--project-slug")
+      options.projectSlug = takeOption(args, i++, arg);
+    else if (arg === "--run-id") options.runId = takeOption(args, i++, arg);
+    else if (arg === "--resume")
+      options.resumeRunId = takeOption(args, i++, arg);
+    else if (arg === "--output-dir")
+      options.outputDir = takeOption(args, i++, arg);
+    else if (arg === "--image-url")
+      options.imageUrls.push(takeOption(args, i++, arg));
+    else if (arg === "--image-ref")
+      options.imageRefs.push(takeOption(args, i++, arg));
+    else if (arg === "--image-file")
+      options.imageFiles.push(takeOption(args, i++, arg));
+    else if (arg === "--image-model")
+      options.imageModel = takeOption(args, i++, arg);
+    else if (arg === "--video-model")
+      options.videoModel = takeOption(args, i++, arg);
+    else if (arg === "--budget") options.budget = takeOption(args, i++, arg);
+    else if (arg === "--image-scenario")
+      options.imageScenario = takeOption(args, i++, arg);
+    else if (arg === "--video-scenario")
+      options.videoScenario = takeOption(args, i++, arg);
+    else if (arg === "--image-prompt")
+      options.imagePrompt = takeOption(args, i++, arg);
+    else if (arg === "--video-prompt")
+      options.videoPrompt = takeOption(args, i++, arg);
+    else if (arg === "--negative-prompt")
+      options.negativePrompt = takeOption(args, i++, arg);
+    else if (arg === "--asset-mode")
+      options.assetMode = takeOption(args, i++, arg);
+    else if (arg === "--aspect-ratio")
+      options.aspectRatio = takeOption(args, i++, arg);
+    else if (arg === "--image-resolution")
+      options.imageResolution = takeOption(args, i++, arg);
+    else if (arg === "--video-resolution")
+      options.videoResolution = takeOption(args, i++, arg);
+    else if (arg === "--duration-seconds")
+      options.durationSeconds = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--width")
+      options.width = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--height")
+      options.height = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--fps")
+      options.fps = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--font-name")
+      options.fontName = takeOption(args, i++, arg);
+    else if (arg === "--font-size")
+      options.fontSize = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--margin-v")
+      options.marginV = parseNumber(takeOption(args, i++, arg), arg);
+    else if (arg === "--voice-platform")
+      options.voicePlatform = takeOption(args, i++, arg);
+    else if (arg === "--voice-name")
+      options.voiceName = takeOption(args, i++, arg);
+    else if (arg === "--voice-id") options.voiceId = takeOption(args, i++, arg);
+    else if (arg === "--generate-audio-value")
+      options.generateAudio = parseBoolean(takeOption(args, i++, arg));
+    else if (arg === "--image-input")
+      options.imageInput = parseJson(takeOption(args, i++, arg), arg);
+    else if (arg === "--video-input")
+      options.videoInput = parseJson(takeOption(args, i++, arg), arg);
     else throw new ShotFunOpenApiError(`Unknown option: ${arg}`);
   }
 
@@ -197,6 +286,6 @@ function parseArgs(args) {
 }
 
 main().catch((error) => {
-  console.error(JSON.stringify({ ok: false, error: error.message, details: error.details }, null, 2));
-  process.exit(1);
+  writeJson(error.output || formatAgentFailureOutput(error));
+  process.exitCode = 1;
 });

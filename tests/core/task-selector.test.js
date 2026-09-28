@@ -36,7 +36,19 @@ describe('task selector', () => {
       userPrefs: { budget: 'low', scenario: '支持真人' },
     });
 
-    assert.equal(selection.task.id, 'video.sd2_fast_720p');
-    assert.match(selection.reason, /支持真人/);
+    assert.equal(selection.task.id, 'video.minimax_h3_768p_cheap');
+    assert.match(selection.reason, /符合预算: low/);
+    assert.equal(selection.task.supports.referenceImage, true);
+  });
+
+  it('selects the MiniMax H3 2K cheap model for a low-cost 2K video request', () => {
+    const selection = selectTaskPreset({
+      category: 'video',
+      context: { hasReferenceImage: true, resolution: '2K' },
+      userPrefs: { budget: 'low', scenario: '低成本 2K 视频生成' },
+    });
+
+    assert.equal(selection.task.id, 'video.minimax_h3_2k_cheap');
+    assert.equal(selection.task.selection.tags.includes('low_cost'), true);
   });
 });

@@ -95,7 +95,7 @@ function renderCapability(id) {
   ];
 
   if (schema.category) {
-    lines.push(renderDecisionTable(schema.category));
+    lines.push(renderDecisionTable(schema));
     lines.push('');
   }
 
@@ -123,8 +123,10 @@ function renderNotApplicable(schema) {
   return ['### 不适用场景', '', ...schema.notApplicable.map((s) => `- ${s}`)].join('\n');
 }
 
-function renderDecisionTable(category) {
-  const items = listTaskDefinitions({ category }).sort(rowCompare);
+function renderDecisionTable(schema) {
+  const items = listTaskDefinitions({ category: schema.category })
+    .filter((item) => !schema.taskKeys?.length || schema.taskKeys.includes(item.key))
+    .sort(rowCompare);
   if (!items.length) return '';
   return [
     '### 模型决策表',
@@ -249,6 +251,10 @@ function joinList(items) {
 
 function formatCredits(price) {
   if (!price) return '—';
+  if (price.display) return price.display;
+  if (price.unit === 'per_second') return `${price.credits ?? 0} credits/秒`;
+  if (price.unit === 'per_item') return `${price.credits ?? 0} credits/个`;
+  if (price.unit === 'per_10k_tokens') return `${price.credits ?? 0} / 10k tokens`;
   if (price.priceTier === 'free') return '0';
   if (!price.verified && price.priceTier === 'unverified') return `${price.credits ?? 0} (unverified)`;
   return String(price.credits ?? 0);
@@ -258,6 +264,8 @@ function formatSupports(task) {
   const parts = [];
   const s = task.supports || {};
   if (s.referenceImage) parts.push('参考图');
+  if (s.referenceAudio) parts.push('参考音频');
+  if (s.referenceVideo) parts.push('参考视频');
   if (s.imageEdit) parts.push('图编辑');
   if (s.assetMode) parts.push('asset 模式');
   if (s.directUrlMode) parts.push('direct URL');

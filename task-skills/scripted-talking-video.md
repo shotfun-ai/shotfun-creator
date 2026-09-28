@@ -64,19 +64,12 @@ In `auto` mode, estimate script duration first, then choose the simplest mode th
 
 Before real generation, present available model choices and ask the user to choose when the choice affects price, quality, or latency.
 
-Available model guidance from the current registry:
-
-- `sd-reference`: recommended for presenter identity/reference consistency and SD2/asset-mode talking-head work.
-- `seedance`: lower-cost/default 720p image-to-video. Good for MVP tests, B-roll, and fast iteration.
-- `seedance-1080p`: higher-resolution Seedance. Better quality, higher cost tier.
-- `wan`: pro 720p video generation. Good when motion quality matters more than cheapest testing.
-- `wan-1080p`: pro 1080p generation. Better quality, higher cost tier.
-- `sora2`: high-end image-to-video with optional reference image. Use only when the user accepts higher cost/latency.
+Read `references/model-catalog.md` before choosing models. Use only current keys, check reference image/audio support, duration limits, aspect ratio, resolution, and price. Retired aliases such as `sd-reference`, `seedance`, `wan`, and `sora2` must not be submitted. Do not hardcode a default model in this task skill.
 
 If the user does not choose a model:
 
-1. Recommend `sd-reference` for presenter shots when identity consistency or voice reference matters.
-2. Recommend `seedance` for low-cost B-roll/MVP shots.
+1. Recommend a current model supporting the required presenter and voice references when identity consistency matters.
+2. Recommend a lower-cost compatible model from the catalog for B-roll/MVP shots.
 3. Ask for confirmation before submitting real paid tasks, unless the user explicitly says to use recommended defaults.
 
 ## Script Duration And Shot Planning
@@ -127,7 +120,7 @@ Example:
   "estimatedSeconds": 6,
   "referenceSource": "anchorImage",
   "videoPrompt": "Presenter faces camera in a futuristic studio, calm professional delivery...",
-  "modelRecommendation": "sd-reference",
+  "modelRecommendation": "<current-compatible-model-key>",
   "aspectRatio": "9:16",
   "resolution": "720p",
   "needsUserConfirmation": true
@@ -148,22 +141,18 @@ Example:
    - `multi-shot mode` for long scripts or presenter + B-roll structure.
 6. Show model options with price/effect guidance and ask the user to choose when needed:
    - one model for all shots; or
-   - `sd-reference` for presenter shots plus cheaper/default model for B-roll.
+   - a reference-capable model for presenter shots plus a cheaper compatible model for B-roll.
 7. Run `--dry-run` for ambiguous, representative, high-cost, or multi-shot requests.
 8. After user confirms, generate with `--wait --agent-output`.
 9. Return clickable local paths and remote URLs for final videos/clips, plus task numbers and manifest/output directory when available.
 
 ## SD2 Asset Submission Notes
 
-When using `sd2.0-*` / `sd-reference` style models with presenter photo and voice reference, do not pass local files directly into video generation. First create SD2/LinkAIHub assets:
+For models requiring asset allowlisting, use `video-generate.js --asset-mode asset` with the typed `--image-file` / `--image-url` and `--audio-file` / `--audio-url` inputs. The service uploads local files, resolves registered region-specific asset tasks, and submits the resulting asset references. For models supporting direct URLs instead, follow the catalog's media constraints without forcing asset registration.
 
-- Submit local/remote presenter image as an Image asset before video generation.
-- Submit local/remote voice sample as an Audio asset before video generation.
-- Use SD2/LinkAIHub task codes, not generic asset task codes:
-  - group: `sd_asset_group_create_linkaihub`
-  - asset: `sd_asset_create_linkaihub`
-- Pass the Image asset with `--image-ref "Asset://..."`.
-- Pass the Audio asset through `--input '{"audioUrls":["Asset://..."],"voiceReference":"Asset://..."}'`.
+- When reusing existing assets, pass the image through `--image-ref "Asset://..."` and the audio through `--audio-ref "Asset://..."`.
+- Do not hardcode old LinkAIHub task codes or inject references through raw `--input` to bypass typed reference validation.
+- Pass an explicit `--aspect-ratio` for every video request, including dry runs.
 - If the user's voice sample is `.m4a` and asset creation fails because only `mp3`/`wav` is supported, transcode it first.
 - A short voice sample can be a voice reference; it does not need to match the target video duration unless the user requests exact narration audio.
 
@@ -218,7 +207,7 @@ If final stitching is not available, clearly say the output is a clip package re
 ## Fallbacks
 
 - If no `contentImages` are provided in multi-shot mode, create B-roll prompts from script context.
-- If reference identity is critical, use more presenter shots with `sd-reference`; otherwise use B-roll to reduce identity drift risk.
+- If reference identity is critical, use more presenter shots with a compatible reference-capable model; otherwise use B-roll to reduce identity drift risk.
 - If the script is too long for `single-shot mode`, offer to shorten the script or switch to `multi-shot mode`.
 - If the script is too long for a full run, offer to generate only the first section as a pilot.
 - If the user wants one single final video, explain that clip generation can proceed now and final assembly requires an editing step/service.

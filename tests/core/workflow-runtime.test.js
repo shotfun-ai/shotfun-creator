@@ -39,6 +39,28 @@ describe('workflow runtime', () => {
     assert.equal(cost.estimated, 2 * cost.items[0].pricePerCall + cost.items[1].pricePerCall);
   });
 
+  it('estimates video costs from total generated seconds instead of clip count', () => {
+    const cost = estimateCost([
+      {
+        registryId: 'video.sd2_mini_720p',
+        count: 2,
+        durationSeconds: 4.5,
+      },
+    ]);
+
+    assert.equal(cost.items[0].priceUnit, 'per_second');
+    assert.equal(cost.items[0].unitCredits, 125);
+    assert.equal(cost.items[0].totalDurationSeconds, 9);
+    assert.equal(cost.estimated, 1125);
+  });
+
+  it('rejects a video cost estimate without generated duration', () => {
+    assert.throws(
+      () => estimateCost([{ registryId: 'video.sd2_mini_720p', count: 2 }]),
+      /requires durationSeconds or totalDurationSeconds/,
+    );
+  });
+
   it('limits concurrent work', async () => {
     const limit = createLimiter(2);
     let active = 0;
@@ -57,6 +79,22 @@ describe('workflow runtime', () => {
     );
 
     assert.equal(maxActive, 2);
+  });
+
+  it('defaults workflow concurrency to 50 for parallel production work', async () => {
+    const previousConcurrency = process.env.SHOTFUN_CONCURRENCY;
+    delete process.env.SHOTFUN_CONCURRENCY;
+    try {
+      const maxActive = await measureLimiterConcurrency(createLimiter(), 52);
+      assert.equal(maxActive, 50);
+    } finally {
+      restoreEnvValue('SHOTFUN_CONCURRENCY', previousConcurrency);
+    }
+  });
+
+  it('caps workflow concurrency at 50 even when a higher value is requested', async () => {
+    const maxActive = await measureLimiterConcurrency(createLimiter(80), 52);
+    assert.equal(maxActive, 50);
   });
 
   it('writes manifest, step sidecars, logs, and text artifacts under the run directory', async () => {
@@ -120,4 +158,31 @@ async function makeTempDir() {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'shotfun-runtime-'));
   tempDirs.push(dir);
   return dir;
+}
+
+async function measureLimiterConcurrency(limit, count) {
+  let active = 0;
+  let maxActive = 0;
+
+  await Promise.all(
+    Array.from({ length: count }, (_, index) =>
+      limit(async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+        return index;
+      }),
+    ),
+  );
+
+  return maxActive;
+}
+
+function restoreEnvValue(name, value) {
+  if (value === undefined) {
+    delete process.env[name];
+    return;
+  }
+  process.env[name] = value;
 }

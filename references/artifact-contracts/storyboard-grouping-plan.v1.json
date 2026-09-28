@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shotfun://artifact-contracts/storyboard-grouping-plan/v1",
+  "artifactKind": "storyboard-grouping-plan",
+  "version": 1,
+  "pathPattern": "^视频片段/分组方案/EP\\d+ 视频分组方案\\.json$",
+  "jsonSchema": {
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": {
+      "type": "object",
+      "required": ["group", "reason"],
+      "properties": {
+        "group": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reference_capacity_repair": {
+          "type": "object",
+          "properties": {
+            "boundaryRepairAttempted": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "semanticChecks": [
+    "every-storyboard-shot-exactly-once",
+    "storyboard-order-preserved",
+    "group-duration-between-4-and-selected-model-maximum-seconds"
+  ],
+  "videoHistoryDirectory": "视频片段/视频/history",
+  "invalidates": ["video-prompts", "group-videos", "assembly"],
+  "workflowBindings": {
+    "drama-gen": {
+      "projectTypes": ["drama-gen"],
+      "storyboardCandidates": [
+        "分镜/storyboard-{episode}.json",
+        "分镜/{episode}.json",
+        "assets/script/voice_scenes_out_part{episodeNumber}.json",
+        "assets/script/storyboard_part{episodeNumber}.json"
+      ],
+      "groupingMirror": ".shotfun/runs/scene_groups/video_group_part{episodeNumber}.json",
+      "confirmationMirror": ".shotfun/runs/video_group_confirmation.json"
+    },
+    "redraw": {
+      "projectTypes": ["redraw", "drama-localization-redraw"],
+      "storyboardCandidates": [
+        "目标分镜/storyboard-{episode}.json",
+        "目标分镜/{episode}.json",
+        "视频分析/分析结果/原片分镜/storyboard-{episode}.json",
+        "视频分析/分析结果/原片分镜/{episode}.json"
+      ],
+      "groupingMirror": ".shotfun/redraw/runs/scene_groups/video_group_part{episodeNumber}.json",
+      "confirmationMirror": ".shotfun/redraw/runs/video_group_confirmation.json"
+    }
+  }
+}
