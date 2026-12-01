@@ -41,7 +41,7 @@ describe('asset service', () => {
       CN_DEPS,
     );
 
-    assert.equal(result.request.taskCode, 'agent_sd2_volengine_asset_create');
+    assert.equal(result.request.taskCode, 'sd20_asset_create');
     assert.deepEqual(result.request.inputParams, {
       groupId: 123,
       url: 'https://example.com/hero.png',
@@ -72,7 +72,7 @@ describe('asset service', () => {
     );
 
     assert.equal(groupResult.request.taskCode, 'agent_sd2_volengine_asset_group_create');
-    assert.equal(assetResult.request.taskCode, 'agent_sd2_volengine_asset_create');
+    assert.equal(assetResult.request.taskCode, 'sd20_asset_create');
   });
 
   it('builds an asset dry-run request from a local file upload plan', async () => {

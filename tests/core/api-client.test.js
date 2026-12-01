@@ -276,13 +276,13 @@ describe('ShotFunOpenApiClient', () => {
       data: {
         resultData: {
           groupId: '42',
-          assets: [{ ref: 'Asset://asset-001' }, { id: 'asset-002' }],
+          assets: [{ ref: 'Asset://asset-001' }, { id: 'asset-002' }, { ref: 'assetId://canonical-003' }],
         },
       },
     };
 
     assert.equal(extractGroupId(payload), 42);
-    assert.deepEqual(extractAssetRefs(payload), ['Asset://asset-001', 'Asset://asset-002']);
+    assert.deepEqual(extractAssetRefs(payload), ['Asset://asset-001', 'Asset://asset-002', 'assetId://canonical-003']);
 
     assert.equal(
       extractGroupId({ data: { resultData: { id: 'group-reference-assets' } } }),

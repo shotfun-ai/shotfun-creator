@@ -252,7 +252,10 @@ function joinList(items) {
 function formatCredits(price) {
   if (!price) return '—';
   if (price.display) return price.display;
-  if (price.unit === 'per_second') return `${price.credits ?? 0} credits/秒`;
+  if (price.unit === 'per_second') {
+    const referenceFee = Number(price.referenceVideoCreditsPerSecond || 0);
+    return `${price.credits ?? 0} credits/秒${referenceFee > 0 ? ` + 输入视频 ${referenceFee} credits/秒` : ''}`;
+  }
   if (price.unit === 'per_item') return `${price.credits ?? 0} credits/个`;
   if (price.unit === 'per_10k_tokens') return `${price.credits ?? 0} / 10k tokens`;
   if (price.priceTier === 'free') return '0';

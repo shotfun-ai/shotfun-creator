@@ -144,14 +144,14 @@ node scripts/cli/account-balance.js
   "taskNo": "task-123",
   "status": "SUCCESS",
   "resultUrls": ["https://..."],
-  "assetRefs": ["Asset://asset-..."],
+  "assetRefs": ["assetId://asset-..."],
   "task": {},
   "category": "image"
 }
 ```
 
 - `resultUrls`：从 `resultUrl` / `resultData` 及嵌套字段递归提取的 HTTP URL。
-- `assetRefs`：递归提取的 `Asset://...` 或 `asset-...` 引用。
+- `assetRefs`：递归提取的 `assetId://...`、历史 `Asset://...` 或 `asset-...` 引用；SD / Seedance 提交前统一为 `assetId://...`。
 - 加 `--agent-output` 后：剥离 `task`，只暴露稳定的 `userArtifacts`。
 
 ## 工作流标准输出
@@ -199,7 +199,13 @@ await generateVideo({ projectCode, prompt, imageUrls, model, aspectRatio: '16:9'
 node scripts/cli/video-generate.js --project-code <project-name> --prompt "..." --image-url <url> --aspect-ratio 16:9 --wait --agent-output
 ```
 
-`--asset-mode` 取值 `asset` / `direct-url` / `none`。详见 [`model-catalog.md#视频生成图生视频`](./model-catalog.md#视频生成图生视频)。
+`--asset-mode` 取值 `asset` / `direct-url` / `none`。支持报白的 SD / Seedance 模型默认 `asset`，其余模型默认 `none`。SD2.0 系列统一使用 `sd20_asset_create`，SD2.5 使用 `sd25_asset_create`；不先创建资产组，不发送 `groupId`。真人参考图片/视频须先报白，再提交 `assetId://...` 引用；历史 `Asset://...`、原始 `--input` 和预报白缓存中的旧引用会在提交前转换。
+
+视频模型、taskCode、价格、分辨率和输入约束同步自 ShotFun Core `2026.10.23.1`，当前完整列表见 [`model-catalog.md#视频生成图生视频`](./model-catalog.md#视频生成图生视频)。`sd2_mini_720p_discount` 不支持参考视频；`wanx-3.0` 和 `wanx-3.0-discount-720p` 固定 720P、支持 4–30 秒；`minimax-h3-768p-cheap` 保留历史 key，实际固定输出 720P。
+
+SD2.5 标准版按生成时长收取 375 积分/秒，并对每次请求的全部参考视频总时长另收 75 积分/秒；复用同一视频的每次请求均计费。成本估算必须提供参考视频时长，不能只报生成费用。单镜头工作流使用 `videoInput.videoUrls` 时，将已探测的总时长写入 `videoInput.referenceVideoDurationSeconds`（CLI 的 `--video-input` JSON）；该字段只参与本地估算，不提交后端。缺少有效参考视频时长时停止报价。
+
+短剧/转绘的 EP/GROUP 提交保护与源服务一致，需使用对应业务工作流的 `generate-video-groups.mjs`；这些业务脚本不包含在本仓库中。普通单能力视频生成使用上述 CLI。
 
 ### 音频 / TTS
 

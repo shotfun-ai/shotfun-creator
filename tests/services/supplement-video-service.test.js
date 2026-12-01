@@ -57,7 +57,7 @@ describe("supplement video service", () => {
       assert.equal(submitted.taskNo, "TASK-SUPPLEMENT-001");
       assert.equal(submissions.length, 1);
       assert.equal(submissions[0].options.prompt, "用户最终编辑后的完整提示词");
-      assert.equal(submissions[0].options.model, "happy-horse-720p");
+      assert.equal(submissions[0].options.model, "wanx-3.0");
       assert.equal(submissions[0].options.aspectRatio, "9:16");
       assert.equal(submissions[0].options.generateAudio, true);
       assert.deepEqual(submissions[0].options.imageFiles, [referencePath]);
@@ -102,7 +102,7 @@ describe("supplement video service", () => {
       );
       assert.equal(metadata.prompt, "用户最终编辑后的完整提示词");
       assert.equal(metadata.taskNo, "TASK-SUPPLEMENT-001");
-      assert.equal(metadata.model, "happy-horse-720p");
+      assert.equal(metadata.model, "wanx-3.0");
       assert.deepEqual(metadata.sourceShotIds, ["EP01_SC01", "EP01_SC02"]);
     } finally {
       await rm(projectRoot, { recursive: true, force: true });
@@ -249,7 +249,7 @@ describe("supplement video service", () => {
     await writeFile(
       statePath,
       `${JSON.stringify(
-        taskRecord({ model: "kling-3.0-omni-720p" }),
+        taskRecord({ model: "wanx-3.0" }),
         null,
         2,
       )}\n`,
@@ -261,12 +261,12 @@ describe("supplement video service", () => {
         {
           client: {},
           async generateVideo(options) {
-            assert.equal(options.model, "kling-3.0-omni-720p");
+            assert.equal(options.model, "wanx-3.0");
             return { taskNo: "TASK-SUPPLEMENT-KLING-001" };
           },
         },
       );
-      assert.equal(submitted.model, "kling-3.0-omni-720p");
+      assert.equal(submitted.model, "wanx-3.0");
       assert.equal(submitted.taskNo, "TASK-SUPPLEMENT-KLING-001");
     } finally {
       await rm(projectRoot, { recursive: true, force: true });
@@ -299,7 +299,7 @@ describe("supplement video service", () => {
       statePath,
       `${JSON.stringify(
         taskRecord({
-          model: "minimax-h3-2k-cheap",
+          model: "minimax-h3-768p-cheap",
           references,
           unsupportedVideoReferencesConfirmed: false,
         }),
@@ -314,11 +314,11 @@ describe("supplement video service", () => {
           { projectRoot, statePath, workflow: "redraw" },
           { client: {}, async generateVideo() {} },
         ),
-        /minimax-h3-2k-cheap 模型不支持视频参考/,
+        /minimax-h3-768p-cheap 模型不支持视频参考/,
       );
 
       const retryRecord = taskRecord({
-        model: "minimax-h3-2k-cheap",
+        model: "minimax-h3-768p-cheap",
         references,
         unsupportedVideoReferencesConfirmed: true,
       });
@@ -417,7 +417,7 @@ function taskRecord(overrides = {}) {
         path: "目标资产/角色/图片/hero.png",
       },
     ],
-    model: "happy-horse-720p",
+    model: "wanx-3.0",
     durationSeconds: 4,
     aspectRatio: "9:16",
     outputPath: "补镜头/EP01/GROUP01_补镜头01.mp4",

@@ -757,7 +757,7 @@ test("semantic validation rejects missing, out-of-order, and invalid-duration sh
   );
 });
 
-test("grouping saver gives both Seedance 2.5 routes the 30-second boundary", () => {
+test("grouping saver preserves Seedance 2.5 historical duration limits", () => {
   const root = createProject("drama-gen");
   writeJson(root, "分镜/storyboard-EP01.json", {
     scenes: [
@@ -778,7 +778,7 @@ test("grouping saver gives both Seedance 2.5 routes the 30-second boundary", () 
         projectRoot: root,
         outputPath: OUTPUT_PATH,
         content: JSON.stringify(grouping),
-        videoModel: "kling-3.0-omni-720p",
+        videoModel: "sd2_mini_720p_discount",
       }),
     /4–15 秒范围/,
   );
@@ -804,6 +804,26 @@ test("grouping saver gives both Seedance 2.5 routes the 30-second boundary", () 
     videoModel: "sd2.5-720p-cheap",
   });
   assert.equal(cheapSaved.status, "saved");
+});
+
+test("grouping saver supports 30-second Wanx groups and rejects longer groups", () => {
+  for (const videoModel of ["wanx-3.0", "wanx-3.0-discount-720p"]) {
+    const root = createProject("drama-gen");
+    const sourcePath = "分镜/storyboard-EP01.json";
+    const content = JSON.stringify({
+      第一组: { group: ["EP01_SC01", "EP01_SC02"], reason: "连续场景，总时长30秒。" },
+    });
+    writeJson(root, sourcePath, { scenes: [
+      { scene_number: "EP01_SC01", duration: 15 },
+      { scene_number: "EP01_SC02", duration: 15 },
+    ] });
+    assert.equal(saveArtifact({ projectRoot: root, outputPath: OUTPUT_PATH, content, videoModel }).status, "saved");
+    writeJson(root, sourcePath, { scenes: [
+      { scene_number: "EP01_SC01", duration: 15 },
+      { scene_number: "EP01_SC02", duration: 16 },
+    ] });
+    assert.throws(() => saveArtifact({ projectRoot: root, outputPath: OUTPUT_PATH, content, videoModel }), /4–30 秒范围/);
+  }
 });
 
 test("grouping saver rejects partial or unverified candidate provenance", () => {

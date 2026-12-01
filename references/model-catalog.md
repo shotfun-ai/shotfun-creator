@@ -4,7 +4,7 @@
 
 # ShotFun Model Catalog
 
-Registry version: `2026.09.28.1`
+Registry version: `2026.10.23.1`
 
 AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一节，覆盖：
 适用场景 → 不适用场景 → 模型决策表 → 入参规范 → 出参 → 失败处理。
@@ -49,7 +49,7 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 | `taskNo` | string | — | 后端任务号 |
 | `status` | enum<SUCCESS|FAILED|PENDING> | — | 任务状态 |
 | `resultUrls` | string[] | — | 提取的 HTTP URL |
-| `assetRefs` | string[] | — | Asset://... 或 asset-... 引用 |
+| `assetRefs` | string[] | — | assetId://... 或 asset-... 引用 |
 | `textArtifacts` | object[] | 可选 | 文本类结果产物，如 LLM content / response |
 | `artifacts` | object[] | 可选 | 按 Java TaskResult DTO 归一后的产物列表，包含 image / video / audio / text / asset_ref / asset_group |
 | `result` | object | 可选 | 按 Java TaskResult DTO 归一后的业务结果摘要，包含 type 与核心字段 |
@@ -154,20 +154,15 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 
 | key | 价格 (credits) | priceTier | 推荐分 | 适用场景 | 能力 / 约束 | 亮点 | 取舍 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `minimax-h3-768p-cheap` | 50 credits/秒 | `premium` | 10 | 低成本 768p 视频生成 / 生成时长 4-15s 整数 / 图片/音频 URL 参考 | 参考图 / 参考音频 / direct URL / 默认 768p | MiniMax H3 NukoAI 线路 / 768p 分辨率 / 支持图片/音频直链输入 / 无需素材报白 | 生成时长仅支持 4-15 秒整数 / 不支持 Asset:// 素材报白引用 / 不支持参考视频输入 / 图片最多 9 张、音频最多 3 段，混合输入最多 12 个文件 / 音频不可单独输入，必须同时提供图片 / 图片边长 256-5760；单段音频 2-15s，总时长不超过 15s / 图片支持 JPG/JPEG/PNG/WEBP/HEIC/HEIF，音频支持 WAV/MP3 / 图片/音频单文件分别不超过 30/15 MB，API 请求体不超过 64 MB，提示词不超过 7000 字符 |
-| `minimax-h3-2k-cheap` | 85 credits/秒 | `premium` | 10 | 低成本 2K 视频生成 / 生成时长 4-15s 整数 / 图片/音频 URL 参考 | 参考图 / 参考音频 / direct URL / 默认 2K | MiniMax H3 Cheap 线路 / 2K 分辨率 / 支持图片/音频直链输入 / 无需素材报白 | 不支持参考视频输入 / 音频不可单独输入，必须同时提供图片 |
-| `sd2.0-720p-cheap` | 125 credits/秒 | `premium` | 10 | 低成本 720p 视频生成 / 支持真人 / 支持音画同出 / 支持时长 4-15s | 参考图 / direct URL / 默认 720p | Seedance 2.0 Cheap 线路 / 支持真人 / 使用参考素材直链 / 客户端无需素材报白 | 客户端不提供素材报白流程 |
-| `sd2_mini_720p` | 125 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 兼顾质量和价格最均衡的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 Asset:// 再生成 | — |
-| `sd2.0-1080p-cheap` | 175 credits/秒 | `premium` | 10 | 低成本 1080p 视频生成 / 支持真人 / 支持音画同出 / 支持时长 4-15s | 参考图 / direct URL / 默认 1080p | Seedance 2.0 1080P Cheap 线路 / 支持真人 / 使用参考素材直链 / 客户端无需素材报白 | 客户端不提供素材报白流程 |
-| `sd2.5-720p-cheap` | 175 credits/秒 | `premium` | 10 | 低成本 720p 视频生成 / 支持时长 4-30s / 最多 30 张参考图 / 最多 10 个参考视频 / 最多 10 个参考音频 | 参考图 / 参考音频 / 参考视频 / direct URL / 默认 720p | Seedance 2.5 Cheap 线路 / 最长生成 30 秒 / 支持大批量多模态参考素材直链 / 客户端无需素材报白 | 客户端不提供素材报白流程 |
-| `sd2.0-fast-720p` | 200 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 Asset:// 再生成 | — |
-| `sd2.0-720p` | 250 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 Asset:// 再生成 | — |
-| `sd2.5-720p` | 375 credits/秒 | `premium` | 10 | 支持时长 4-30s / 最多 30 张参考图 / 最多 10 个参考视频 / 最多 10 个参考音频 | 参考图 / 参考音频 / 参考视频 / asset 模式 / direct URL / 默认 720p | Seedance 2.5 / 最长生成 30 秒 / 支持大批量多模态参考素材 | — |
-| `happy-horse-720p` | 180 credits/秒 | `premium` | 9 | 支持真人 / 支持音画同出 / 支持时长 3-15s | 参考图 / direct URL / 默认 720P | 排第二的视频生成模型 / 便宜 / 画面精美 | — |
-| `happy-horse-1080p` | 320 credits/秒 | `premium` | 9 | 支持真人 / 支持音画同出 / 支持时长 3-15s | 参考图 / direct URL | 排第二的视频生成模型 / 便宜 / 画面精美 | — |
-| `sd2.0-1080p` | 625 credits/秒 | `premium` | 9 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 1080p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 Asset:// 再生成 | — |
-| `kling-3.0-omni-720p` | 250 credits/秒 | `premium` | 8 | 参考图生视频 / 复杂镜头叙事 / 多模态指令 / 支持时长 3-15.5s | 参考图 / direct URL / 默认 720p | 多模态指令理解 / 复杂多场景转换 / 角色视觉一致性 / 默认 720p | 当前仅接收图片 URL 引用 / 模型标签与特点待产品确认 |
-| `wanx-3.0` | 75积分/秒 | `premium` | 6 | 万相 3.0 视频生成 / 图片/视频/音频直链参考 / 支持 aspectRatio 与 durationSeconds | 参考图 / 参考音频 / 参考视频 / direct URL | 走标准多媒体 URL 数组入参 / 无需素材报白 / 支持图片/视频/音频参考输入 | — |
+| `minimax-h3-768p-cheap` | 50 credits/秒 | `premium` | 10 | 低成本 720p 视频生成 / 生成时长 4-15s 整数 / 图片/音频 URL 参考 | 参考图 / 参考音频 / direct URL / 默认 720p | MiniMax H3 720P Cheap / 720p 分辨率 / 支持图片/音频直链输入 / 无需素材报白 | 生成时长仅支持 4-15 秒整数 / 不支持 Asset:// 素材报白引用 / 不支持参考视频输入 / 图片最多 9 张、音频最多 3 段，混合输入最多 12 个文件 / 音频不可单独输入，必须同时提供图片 / 图片边长 256-5760；单段音频 2-15s，总时长不超过 15s / 图片支持 JPG/JPEG/PNG/WEBP/HEIC/HEIF，音频支持 WAV/MP3 / 图片/音频单文件分别不超过 30/15 MB，API 请求体不超过 64 MB，提示词不超过 7000 字符 |
+| `sd2_mini_720p_discount` | 65 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 兼顾质量和价格最均衡的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 assetId:// 再生成 | 不支持参考视频输入 |
+| `sd2_mini_720p` | 125 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 兼顾质量和价格最均衡的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 assetId:// 再生成 | — |
+| `sd2.0-fast-720p` | 200 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 assetId:// 再生成 | — |
+| `sd2.0-720p` | 250 credits/秒 | `premium` | 10 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 720p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 assetId:// 再生成 | — |
+| `sd2.5-720p` | 375 credits/秒 + 输入视频 75 credits/秒 | `premium` | 10 | 支持时长 4-30s / 最多 30 张参考图 / 最多 10 个参考视频 / 最多 10 个参考音频 | 参考图 / 参考音频 / 参考视频 / asset 模式 / direct URL / 默认 720p | Seedance 2.5 / 最长生成 30 秒 / 支持大批量多模态参考素材 | — |
+| `sd2.0-1080p` | 625 credits/秒 | `premium` | 9 | 支持真人 / 支持音画同出 / 支持时长 4-15s / 真人参考图片/视频需先素材报白 | 参考图 / asset 模式 / direct URL / 默认 1080p | 支持真人 / 当前最好的视频生成模型 / 理解力好 / 一致性强 / 真人参考素材必须先转为 assetId:// 再生成 | — |
+| `wanx-3.0-discount-720p` | 100积分/秒 | `premium` | 6 | 万相 3.0 视频生成 / 图片/视频/音频直链参考 / 720p 输出 / 支持时长 4-30s | 参考图 / 参考音频 / 参考视频 / direct URL / 默认 720p | 走标准多媒体 URL 数组入参 / 无需素材报白 / 支持图片/视频/音频参考输入 | — |
+| `wanx-3.0` | 150积分/秒 | `premium` | 6 | 万相 3.0 视频生成 / 图片/视频/音频直链参考 / 720p 输出 / 支持时长 4-30s | 参考图 / 参考音频 / 参考视频 / direct URL / 默认 720p | 走标准多媒体 URL 数组入参 / 无需素材报白 / 支持图片/视频/音频参考输入 | — |
 | `minimax-h3-768p` | 165 credits/秒 | `premium` | 5 | 768p 视频生成 / 生成时长 4-15s 整数 / 图片/音频 URL 参考 | 参考图 / 参考音频 / direct URL / 默认 768p | 768p 分辨率 / 支持图片/音频直链输入 / 无需素材报白 / 默认 768p | 不支持参考视频输入 / 音频不可单独输入，必须同时提供图片 |
 | `minimax-h3-2k` | 250 credits/秒 | `premium` | 5 | 2K 视频生成 / 生成时长 4-15s 整数 / 图片/音频 URL 参考 | 参考图 / 参考音频 / direct URL / 默认 2K | 2K 分辨率 / 支持图片/音频直链输入 / 无需素材报白 / 默认 2K | 不支持参考视频输入 / 音频不可单独输入，必须同时提供图片 |
 
@@ -176,19 +171,19 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 | 字段 | 必填 | 类型 | 默认值 | CLI flag | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt` | ✅ | string | — | `--prompt` | 视频动作 / 镜头描述 |
-| `model` | — | enum<sd2.0-720p\|sd2.0-720p-cheap\|sd2_mini_720p\|sd2.0-1080p\|sd2.0-1080p-cheap\|sd2.0-fast-720p\|sd2.5-720p\|sd2.5-720p-cheap\|happy-horse-720p\|happy-horse-1080p\|kling-3.0-omni-720p\|minimax-h3-768p\|minimax-h3-768p-cheap\|minimax-h3-2k\|minimax-h3-2k-cheap\|wanx-3.0> | `"sd2.0-fast-720p"` | `--model` | 视频模型 key，候选见决策表 |
-| `imageUrls` | — | string[] | `[]` | `--image-url`<br>repeatable | 参考图 URL，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 Asset:// |
-| `imageRefs` | — | string[] | `[]` | `--image-ref`<br>repeatable | URL 或 Asset:// 引用，可重复；需要客户端报白的非 Cheap SD2 真人参考图优先传已报白的 Asset:// 引用 |
-| `imageFiles` | — | string[] | `[]` | `--image-file`<br>repeatable | 本地参考图，自动上传，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 Asset:// |
-| `videoUrls` | — | string[] | `[]` | `--video-url`<br>repeatable | 参考视频 URL，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考视频时必须配合 --asset-mode asset 先转 Asset:// |
-| `videoRefs` | — | string[] | `[]` | `--video-ref`<br>repeatable | 视频 URL 或 Asset:// 引用，可重复；需要客户端报白的非 Cheap SD2 真人参考视频优先传已报白的 Asset:// 引用 |
-| `videoFiles` | — | string[] | `[]` | `--video-file`<br>repeatable | 本地参考视频，自动上传或按模型能力报白为 Video Asset，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考视频时必须配合 --asset-mode asset |
+| `model` | — | enum<sd2.0-720p\|sd2_mini_720p\|sd2_mini_720p_discount\|sd2.0-1080p\|sd2.0-fast-720p\|sd2.5-720p\|minimax-h3-768p\|minimax-h3-768p-cheap\|minimax-h3-2k\|wanx-3.0\|wanx-3.0-discount-720p> | `"sd2.0-fast-720p"` | `--model` | 视频模型 key，候选见决策表 |
+| `imageUrls` | — | string[] | `[]` | `--image-url`<br>repeatable | 参考图 URL，可重复；支持客户端报白的 SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 assetId:// |
+| `imageRefs` | — | string[] | `[]` | `--image-ref`<br>repeatable | URL 或 assetId:// 引用，可重复；支持客户端报白的 SD2 真人参考图优先传已报白的 assetId:// 引用 |
+| `imageFiles` | — | string[] | `[]` | `--image-file`<br>repeatable | 本地参考图，自动上传，可重复；支持客户端报白的 SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 assetId:// |
+| `videoUrls` | — | string[] | `[]` | `--video-url`<br>repeatable | 参考视频 URL，可重复；支持客户端报白的 SD2 遇到真人参考视频时必须配合 --asset-mode asset 先转 assetId:// |
+| `videoRefs` | — | string[] | `[]` | `--video-ref`<br>repeatable | 视频 URL 或 assetId:// 引用，可重复；支持客户端报白的 SD2 真人参考视频优先传已报白的 assetId:// 引用 |
+| `videoFiles` | — | string[] | `[]` | `--video-file`<br>repeatable | 本地参考视频，自动上传或按模型能力报白为 Video Asset，可重复；支持客户端报白的 SD2 遇到真人参考视频时必须配合 --asset-mode asset |
 | `audioUrls` | — | string[] | `[]` | `--audio-url`<br>repeatable | 参考音频 URL，可重复 |
-| `audioRefs` | — | string[] | `[]` | `--audio-ref`<br>repeatable | 音频 URL 或 Asset:// 引用，可重复 |
+| `audioRefs` | — | string[] | `[]` | `--audio-ref`<br>repeatable | 音频 URL 或 assetId:// 引用，可重复 |
 | `audioFiles` | — | string[] | `[]` | `--audio-file`<br>repeatable | 本地参考音频，自动上传，可重复 |
-| `preWhitelistedAssetUris` | — | json | `{}` | `--pre-whitelisted-asset-uris` | 已报白素材映射 JSON，key 为本地路径，value 为 Asset://... |
+| `preWhitelistedAssetUris` | — | json | `{}` | `--pre-whitelisted-asset-uris` | 已报白素材映射 JSON，key 为本地路径，value 为 assetId://... |
 | `assetCacheDir` | — | string | — | `--asset-cache-dir` | 本地素材报白缓存目录；默认复用绝对 project-code 下的 .shotfun/runs |
-| `assetMode` | — | enum<asset\|direct-url\|none> | — | `--asset-mode` | 默认：支持客户端报白的非 Cheap SD2 为 asset，Seedance Cheap 为 direct-url，其他模型为 none；支持报白的模型可显式传 asset。非 Cheap SD2 使用真人参考图片/视频时必须先得到 Asset:// 再生成 |
+| `assetMode` | — | enum<asset\|direct-url\|none> | — | `--asset-mode` | 默认：支持客户端报白的 SD2 为 asset，其他模型为 none；支持报白的模型可显式传 asset。SD2 使用真人参考图片/视频时必须先得到 assetId:// 再生成 |
 | `assetGroupName` | — | string | — | `--asset-group-name` | 资产模式下的资产组名；未传时自动生成 run id |
 | `assetGroupId` | — | any | — | `--asset-group-id` | 资产模式下复用的已有资产组 ID（number 或 group-... string）；未传时按用户维度查找或创建 |
 | `aspectRatio` | ✅ | string | — | `--aspect-ratio` | 必填宽高比；付费视频任务不使用隐藏默认值 |
@@ -566,7 +561,7 @@ AI 在调任何 ShotFun service 之前必须读本文件。每个 capability 一
 | `projectCode` | ✅ | string | — | `--project-code` | 用户填写的 ShotFun 项目名，未传时 default |
 | `projectName` | — | string | — | `--project-name` | 本地归档目录名，未传时与 projectCode 一致 |
 | `imageUrl` | — | string | — | `--image-url` | 现有图片 URL，任一存在时跳过图片步骤 |
-| `imageRef` | — | string | — | `--image-ref` | 现有 Asset:// 引用 |
+| `imageRef` | — | string | — | `--image-ref` | 现有 assetId:// 引用 |
 | `imageFile` | — | string | — | `--image-file` | 现有本地图片 |
 | `imageModel` | — | string | — | `--image-model` | 图片步骤 model；未传时按决策协议选 |
 | `videoModel` | — | string | — | `--video-model` | 视频步骤 model；未传时按决策协议选 |

@@ -61,6 +61,35 @@ describe('workflow runtime', () => {
     );
   });
 
+  it('charges SD2.5 reference-video seconds for every request', () => {
+    const cost = estimateCost([{
+      registryId: 'video.sd2_5_720p', count: 2, durationSeconds: 10,
+      hasReferenceVideos: true, referenceVideoDurationSeconds: 4,
+    }]);
+    assert.equal(cost.items[0].generatedEstimated, 7500);
+    assert.equal(cost.items[0].referenceVideoDurationSeconds, 8);
+    assert.equal(cost.items[0].referenceVideoUnitCredits, 75);
+    assert.equal(cost.items[0].referenceVideoEstimated, 600);
+    assert.equal(cost.estimated, 8100);
+    const total = estimateCost([{
+      registryId: 'video.sd2_5_720p', count: 2, durationSeconds: 10,
+      hasReferenceVideos: true, totalReferenceVideoDurationSeconds: 12,
+    }]);
+    assert.equal(total.estimated, 8400);
+  });
+
+  it('rejects missing or invalid input-video duration for SD2.5 pricing', () => {
+    for (const referenceVideoDurationSeconds of [undefined, null, 0, -1, NaN, Infinity, 'invalid']) {
+      assert.throws(() => estimateCost([{
+        registryId: 'video.sd2_5_720p', durationSeconds: 10,
+        hasReferenceVideos: true, referenceVideoDurationSeconds,
+      }]), /input video|input videos/);
+    }
+    const cost = estimateCost([{ registryId: 'video.sd2_5_720p', durationSeconds: 10 }]);
+    assert.equal(cost.estimated, 3750);
+    assert.equal(cost.items[0].referenceVideoEstimated, 0);
+  });
+
   it('prices Seed Audio by generated seconds, not calls', () => {
     const cost = estimateCost([{ registryId: 'audio.seed_audio', count: 2, durationSeconds: 10 }]);
     assert.equal(cost.items[0].unitCredits, 5);

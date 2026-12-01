@@ -5,6 +5,14 @@ import assert from 'node:assert/strict';
 import { adaptTaskResult } from '../../scripts/core/result-adapter.js';
 
 describe('result adapter', () => {
+  it('preserves canonical assetId references in asset artifacts', () => {
+    const output = adaptTaskResult({ resultData: { assetUri: 'assetId://canonical-001' } });
+    assert.deepEqual(output.assetRefs, ['assetId://canonical-001']);
+    assert.equal(output.result.type, 'asset');
+    assert.deepEqual(output.result.refs, ['assetId://canonical-001']);
+    assert.ok(output.artifacts.some((artifact) => artifact.kind === 'asset_ref' && artifact.url === 'assetId://canonical-001'));
+  });
+
   it('adapts RunningHub/Comfy image results', () => {
     const output = adaptTaskResult({
       taskNo: 'T-IMG',

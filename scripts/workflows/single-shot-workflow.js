@@ -115,7 +115,10 @@ export function buildSingleShotPlan(options = {}) {
     resolution: normalized.videoResolution,
     durationSeconds: normalized.durationSeconds,
     generateAudio: normalized.generateAudio,
-    input: normalized.videoInput,
+    input: normalized.videoInput && Object.fromEntries(
+      Object.entries(normalized.videoInput).filter(([key]) => key !== 'referenceVideoDurationSeconds'),
+    ),
+    referenceVideoDurationSeconds: normalized.videoInput?.referenceVideoDurationSeconds,
     wait: true,
   };
   steps.push(buildStep({
@@ -156,6 +159,8 @@ export function buildSingleShotPlan(options = {}) {
   const cost = estimateCost(steps.map((step) => ({
     registryId: step.registryId,
     durationSeconds: step.options?.durationSeconds,
+    hasReferenceVideos: Boolean(step.options?.input?.videoUrls?.length),
+    referenceVideoDurationSeconds: step.options?.referenceVideoDurationSeconds,
   })));
 
   return {

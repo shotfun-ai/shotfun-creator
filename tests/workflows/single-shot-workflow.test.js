@@ -21,6 +21,26 @@ describe('single-shot workflow', () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
+  it('prices SD2.5 input videos without sending the pricing metadata to the backend', async () => {
+    const outputDir = await makeTempDir();
+    const options = {
+      projectCode: 'demo', prompt: 'A sample scene', videoModel: 'sd2.5-720p',
+      imageUrls: ['https://example.com/reference.png'], aspectRatio: '16:9',
+      durationSeconds: 10, dryRun: true, outputDir,
+      videoInput: { videoUrls: ['https://example.com/reference.mp4'], referenceVideoDurationSeconds: 4 },
+    };
+    const plan = buildSingleShotPlan(options);
+    assert.equal(plan.cost.estimated, 4050);
+    assert.equal(plan.steps[0].options.referenceVideoDurationSeconds, 4);
+    assert.equal(Object.hasOwn(plan.steps[0].options.input, 'referenceVideoDurationSeconds'), false);
+    const result = await runSingleShotWorkflow(options, cnDeps);
+    const sidecar = await readJson(path.join(result.outputDir, 'steps', '01-video.json'));
+    assert.equal(result.cost.estimated, 4050);
+    assert.equal(Object.hasOwn(sidecar.request.inputParams, 'referenceVideoDurationSeconds'), false);
+    assert.deepEqual(sidecar.request.inputParams.videoUrls, ['https://example.com/reference.mp4']);
+    assert.throws(() => buildSingleShotPlan({ ...options, videoInput: { videoUrls: ['https://example.com/reference.mp4'] } }), /valid referenceVideoDurationSeconds/);
+  });
+
   it('writes a dry-run manifest and planned step sidecars', async () => {
     const outputDir = await makeTempDir();
 
@@ -60,8 +80,8 @@ describe('single-shot workflow', () => {
     assert.equal(imageStep.registryId, 'image.gpt_image2');
     assert.equal(imageStep.selection.selected, 'image.gpt_image2');
     assert.equal(imageStep.request.inputParams.prompt, 'A neon lake at sunrise');
-    assert.equal(videoStep.registryId, 'video.sd2_720p_cheap');
-    assert.equal(videoStep.selection.selected, 'video.sd2_720p_cheap');
+    assert.equal(videoStep.registryId, 'video.minimax_h3_768p_cheap');
+    assert.equal(videoStep.selection.selected, 'video.minimax_h3_768p_cheap');
     assert.deepEqual(videoStep.request.inputParams.imageUrls, [
       'https://example.invalid/shotfun/planned-image.png',
     ]);

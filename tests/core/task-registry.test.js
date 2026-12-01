@@ -15,29 +15,16 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const taskRegistryPath = path.resolve(__dirname, '../../scripts/core/task-registry.js');
-const ASSET_GROUP_TASK_CODES = {
-  CN: 'agent_sd2_volengine_asset_group_create',
-  EN: 'agent_sd2_volengine_asset_group_create',
-};
-const ASSET_CREATE_TASK_CODES = {
-  CN: 'agent_sd2_volengine_asset_create',
-  EN: 'agent_sd2_volengine_asset_create',
-};
-
-function expectedAssetPipeline() {
+function expectedAssetPipeline(assetTaskCode = 'sd20_asset_create') {
   return {
     mode: 'allowlist-asset',
-    group: {
-      taskCode: ASSET_GROUP_TASK_CODES.CN,
-      taskCodeByRegion: ASSET_GROUP_TASK_CODES,
-      reuseScope: 'user',
-      defaultName: 'shotfun-reference-assets',
-    },
+    group: { required: false },
     asset: {
-      taskCode: ASSET_CREATE_TASK_CODES.CN,
-      taskCodeByRegion: ASSET_CREATE_TASK_CODES,
+      taskCode: assetTaskCode,
+      taskCodeByRegion: { CN: assetTaskCode, EN: assetTaskCode },
       assetType: 'Image',
       refOutput: 'assetRef',
+      refScheme: 'assetId://',
     },
   };
 }
@@ -46,30 +33,29 @@ describe('task registry', () => {
   it('lists the api-layer task_code registry entries first', () => {
     const taskCodes = listTaskDefinitions().map((task) => task.taskCode);
 
-    assert.deepEqual(taskCodes.slice(0, 12), [
+    assert.deepEqual(taskCodes.slice(0, 11), [
       'agent_ti2i_gpt_image2_cheap',
       'agent_ti2i_nano2_cheap',
       'agent_ti2i_seedream5',
       'agent_ti2i_seedream_50_pro',
       'agent_t2i_zimage',
-      'agent_r2v_sd2_volcengine_720p',
-      'agent_r2v_seedance_20_cheap_cn',
-      'agent_r2v_sd2_mini_volcengine_720p',
+      'sd20_720p_shotfun',
+      'sd20_mini_720p_shotfun',
+      'sd20_mini_720p_shotfun_discount',
       'agent_r2v_sd2_volcengine_1080p',
-      'agent_r2v_seedance_20_1080p_cheap_cn',
-      'agent_r2v_sd2_fast_volcengine_720p',
-      'agent_r2v_seedance_25_volcengine_cn',
+      'sd20_fast_720p_shotfun',
+      'sd25_720p_shotfun',
     ]);
     assert.equal(taskCodes.includes(['agent_r2v_sd2_fast', '1080p'].join('_')), false);
     assert.ok(taskCodes.includes('agent_tts_minimax'));
     assert.equal(taskCodes.includes('character_desc'), false);
-    assert.ok(taskCodes.includes('agent_sd2_volengine_asset_create'));
+    assert.ok(taskCodes.includes('sd20_asset_create'));
   });
 
   it('resolves image models from the single registry source', () => {
     const preset = resolveTaskPreset('image', 'nano2');
 
-    assert.equal(REGISTRY_VERSION, '2026.09.28.1');
+    assert.equal(REGISTRY_VERSION, '2026.10.23.1');
     assert.equal(preset.id, 'image.nano2');
     assert.equal(preset.taskCode, 'agent_ti2i_nano2_cheap');
     assert.equal(preset.price.credits, 60);
@@ -134,7 +120,7 @@ describe('task registry', () => {
     const preset = resolveTaskPreset('video', 'sd2.0-fast-720p');
 
     assert.equal(preset.id, 'video.sd2_fast_720p');
-    assert.equal(preset.taskCode, 'agent_r2v_sd2_fast_volcengine_720p');
+    assert.equal(preset.taskCode, 'sd20_fast_720p_shotfun');
     assert.equal('directTaskCode' in preset, false);
     assert.equal(preset.defaults.resolution, '720p');
     assert.equal(preset.supports.referenceImage, true);
@@ -144,33 +130,14 @@ describe('task registry', () => {
     assert.deepEqual(preset.assetPipeline, expectedAssetPipeline());
   });
 
-  it('resolves the Kling 3.0 Omni fileInfos video preset', () => {
-    const preset = resolveTaskPreset('video', 'kling-3.0-omni-720p');
-
-    assert.equal(preset.id, 'video.kling_3_omni_720p');
-    assert.equal(preset.taskCode, 'agent_r2v_kling_30_omni');
-    assert.equal(preset.defaults.resolution, '720p');
-    assert.equal(preset.inputFormat, 'image-file-infos');
-    assert.deepEqual(preset.inputDefaults, { durationSeconds: 5 });
-    assert.deepEqual(preset.inputConstraints.durationSeconds, {
-      min: 3,
-      max: 15.5,
-    });
-    assert.equal(preset.supports.referenceImage, true);
-    assert.equal(preset.supports.directUrlMode, true);
-    assert.equal(preset.price.credits, 250);
-    assert.equal(preset.price.priceTier, 'premium');
-    assert.equal(preset.price.unit, 'per_second');
-    assert.equal(preset.price.verified, true);
-  });
 
   it('resolves the Wanx 3.0 media-url-arrays video preset with configured regional task codes', () => {
     const cn = resolveTaskPreset('video', 'wanx-3.0', { region: 'CN' });
     const en = resolveTaskPreset('video', 'wanx-3.0', { region: 'EN' });
 
-    assert.equal(REGISTRY_VERSION, '2026.09.28.1');
+    assert.equal(REGISTRY_VERSION, '2026.10.23.1');
     assert.equal(cn.id, 'video.wanx_3_0');
-    assert.equal(cn.taskCode, 'agent_r2v_bailian_wan_30_en');
+    assert.equal(cn.taskCode, 'agent_r2v_bailian_wan_30_cn');
     assert.equal(en.taskCode, 'agent_r2v_bailian_wan_30_cn');
     assert.equal(cn.inputFormat, 'media-url-arrays');
     assert.deepEqual(cn.inputDefaults, { durationSeconds: 5 });
@@ -179,9 +146,9 @@ describe('task registry', () => {
     assert.equal(cn.supports.referenceAudio, true);
     assert.equal(cn.supports.assetMode, false);
     assert.equal(cn.supports.directUrlMode, true);
-    assert.equal(cn.price.credits, 75);
+    assert.equal(cn.price.credits, 150);
     assert.equal(cn.price.unit, 'per_second');
-    assert.equal(cn.price.display, '75积分/秒');
+    assert.equal(cn.price.display, '150积分/秒');
     assert.equal(cn.price.verified, true);
   });
 
@@ -191,9 +158,6 @@ describe('task registry', () => {
       'sd2_mini_720p',
       'sd2.0-1080p',
       'sd2.0-fast-720p',
-      'happy-horse-720p',
-      'happy-horse-1080p',
-      'kling-3.0-omni-720p',
     ]) {
       const preset = resolveTaskPreset('video', model);
 
@@ -219,7 +183,7 @@ describe('task registry', () => {
   it('resolves Seedance 2.0 mini preset with allowlist asset pipeline', () => {
     const preset = resolveTaskPreset('video', 'sd2_mini_720p');
 
-    assert.equal(preset.taskCode, 'agent_r2v_sd2_mini_volcengine_720p');
+    assert.equal(preset.taskCode, 'sd20_mini_720p_shotfun');
     assert.equal(preset.price.credits, 125);
     assert.equal(preset.supports.assetMode, true);
     assert.equal(preset.supports.directUrlMode, true);
@@ -327,21 +291,16 @@ describe('task registry', () => {
 
     assert.deepEqual(videoTasks.map((task) => task.id), [
       'video.sd2_720p',
-      'video.sd2_720p_cheap',
       'video.sd2_mini_720p',
+      'video.sd2_mini_720p_discount',
       'video.sd2_1080p',
-      'video.sd2_1080p_cheap',
       'video.sd2_fast_720p',
       'video.sd2_5_720p',
-      'video.sd2_5_720p_cheap',
-      'video.happy_horse_720p',
-      'video.happy_horse_1080p',
-      'video.kling_3_omni_720p',
       'video.minimax_h3_768p',
       'video.minimax_h3_768p_cheap',
       'video.minimax_h3_2k',
-      'video.minimax_h3_2k_cheap',
       'video.wanx_3_0',
+      'video.wanx_3_0_discount_720p',
     ]);
     assert.ok(videoTasks.every((task) => task.price.unit === 'per_second'));
   });

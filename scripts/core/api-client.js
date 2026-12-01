@@ -393,6 +393,7 @@ function collectAssetRefs(value, refs) {
   if (!value) return;
   if (typeof value === 'string') {
     if (value.startsWith('Asset://')) refs.push(value);
+    if (value.startsWith('assetId://')) refs.push(value);
     if (/^asset-[A-Za-z0-9_-]+$/.test(value)) refs.push(`Asset://${value}`);
     return;
   }

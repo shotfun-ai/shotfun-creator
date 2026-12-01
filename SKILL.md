@@ -126,6 +126,20 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 
 ## 模型决策协议
 
+SD2.0 系列（包括 Mini、折扣版、Fast、1080P）统一使用 `sd20_asset_create` 创建资产，SD2.5 使用 `sd25_asset_create`；这两条流程不先创建资产组，也不发送 groupId。
+
+所有 SD / Seedance 视频接口统一提交 `assetId://` 资产引用。兼容读取历史 `Asset://` 引用和缓存，但提交前必须转换；图片、视频、原始 input 扩展入参和预报白缓存都遵守此规则。
+
+Seedance 2.0 Mini 折扣版使用 `sd2_mini_720p_discount`，taskCode 为 `sd20_mini_720p_shotfun_discount`，65 积分/秒，固定 720P；除不支持参考视频外，时长说明、音画同出、参考图片/音频和资产报白流程与 `sd2_mini_720p` 一致。参考视频 URL、Asset 引用和本地视频均会在提交前被拒绝。
+
+新增万相 3.0 折扣版 `wanx-3.0-discount-720p`，taskCode 为 `video_discount_wan30_720P`，100 积分/秒；输出 720P、4–30 秒时长、图片/视频/音频 URL 参考及其他说明均与 `wanx-3.0` 一致，短剧/转绘使用该折扣版精确模型的 30 秒分组策略。
+
+`wanx-3.0` 固定输出 720P，支持 4–30 秒生成，单价 150 积分/秒，taskCode 为 `agent_r2v_bailian_wan_30_cn`；短剧/转绘使用该精确模型的 30 秒分组策略。`minimax-h3-768p-cheap` 保留原模型 key 兼容已有项目，显示名为 MiniMax H3 720P Cheap，实际固定输出 720P，taskCode 为 `agent_r2v_minimax_h3`；价格仍为 50 积分/秒，时长仍为 4–15 秒整数。
+
+标准 720P 系列使用 `sd2.5-720p` → `sd25_720p_shotfun`（375 积分/生成秒）、`sd2_mini_720p` → `sd20_mini_720p_shotfun`（125 积分/生成秒）、`sd2.0-fast-720p` → `sd20_fast_720p_shotfun`（200 积分/生成秒）、`sd2.0-720p` → `sd20_720p_shotfun`（250 积分/生成秒）。标准 SD2.5 的每次请求如带输入视频，另按该请求所有输入视频的总时长收取 75 积分/秒；同一个视频用于多次请求时逐次计费。报价必须包含该附加费，缺少有效输入视频时长时先探测时长，不能只按生成时长报价。其他模型按各自 registry 配置计价。
+
+单镜头工作流通过 `videoInput.videoUrls` 引用视频时，将已探测的参考视频总时长填入 `videoInput.referenceVideoDurationSeconds`。该字段只参与本地报价，不传给视频生成接口；有输入视频却缺少有效时长时停止报价。
+
 调用任何 ShotFun service / CLI 之前，AI 必须按本协议选定 `--model` / `--kind` / `--operation`，不要让用户自己挑模型，也不要在 task-skills 文档里硬编码。
 
 ### 1. 读 catalog
@@ -138,17 +152,22 @@ shotfun-creator 面向所有 AI 内容生产场景，是覆盖图片、视频、
 
 1. **用户已显式指定**：用户消息含具体 `--model X` 或写了 model key，直接采用，不再决策。
 2. **任务级硬约束**：根据输入特征过滤候选模型：
-   - 有参考图 / `anchorPhoto` / `Asset://...` → 必须 `supports.referenceImage = true`。
+   - 有参考图 / `anchorPhoto` / `assetId://...` → 必须 `supports.referenceImage = true`。
+   - SD 2.0 系列视频模型（`sd2.0-*` / `sd2_mini_*`）遇到真人参考图片或真人参考视频 → 必须选择支持 `supports.assetMode = true` 的 SD2 候选，并调用时传 `--asset-mode asset`；等待素材报白得到 `assetId://...` 后再提交视频生成。
    - 要求素材模式 → 必须 `supports.assetMode = true`，按 catalog 中当前模型约束选择。
    - 用户指定分辨率 1080P / 4K → 选 `defaults.resolution` 匹配的或显式 1080p 的 model。
    - 用户指定时长 → 校验模型的时长范围、整数约束和参考媒体限制。
    - 真实视频生成必须显式传 `--aspect-ratio`；先从用户目标、已确认的输出规格或参考素材确认比例，不依赖 CLI 隐式默认。
 3. **场景匹配**：剩余候选按 `selection.scenarios` 与用户描述做语义匹配，命中场景的优先。
-4. **预算偏好**：
+4. **SD 2.0 图生视频默认**：
+   - 只要候选包含 SD 2.0 系列，且用户没有明确价格、速度或高清偏好，默认选择 `sd2.0-720p`。
+   - 用户表达价格敏感、只是草稿、想快速试跑时，不要直接改用 `sd2_mini_720p` 或 `sd2.0-fast-720p`；先用一句话说明质量/价格/速度取舍并让用户确认。
+   - 用户表达高清、1080P、投放级画质或更高分辨率时，先复述 `sd2.0-1080p` 的高成本取舍并等待确认。
+5. **预算偏好**：
    - 用户暗示「便宜 / 草稿 / 试试」→ 选 `priceTier ∈ {low, standard}` 中推荐分最高的。
    - 用户暗示「最好 / 发布 / 投放」→ 进入下面的高成本确认流程。
-   - 用户未表态 → 默认走低成本，`priceTier = standard` 推荐分最高者优先；同分按 credits 升序。
-5. **同分裁决**：先看 `selection.tags` 中 `default` 标签；再看 `recommendationScore`；再看 `credits` 升序。
+   - 视频用户未表态 → 默认走高质量，`priceTier = standard` 推荐分最高者优先；同分按 credits 升序。其他能力按各自默认规则。
+6. **同分裁决**：先看 `selection.tags` 中 `default` 标签；再看 `recommendationScore`；再看 `credits` 升序。
 
 ### 3. 静默推进 vs 复述确认
 
@@ -320,22 +339,23 @@ node {baseDir}/scripts/cli/video-generate.js \
   --project-code <project-name> \
   --prompt "Animate this character with a slow confident walk" \
   --image-url "https://example.com/character.png" \
-  --model minimax-h3-768p-cheap \
+  --model sd2.0-720p \
   --aspect-ratio 16:9 \
-  --asset-mode none \
+  --asset-mode asset \
   --wait \
   --agent-output
 ```
 
-当请求需要素材模式参考行为时，使用支持 asset 模式的模型，例如 `sd2.0-720p`：
+用户明确选择低成本直链方案时，可以使用 `minimax-h3-768p-cheap`（保留历史 key，实际输出 720P）：
 
 ```bash
 node {baseDir}/scripts/cli/video-generate.js \
   --project-code <project-name> \
   --prompt "Animate this character, preserve identity" \
   --image-url "https://example.com/character.png" \
-  --model sd2.0-720p \
+  --model minimax-h3-768p-cheap \
   --aspect-ratio 16:9 \
+  --asset-mode none \
   --wait \
   --agent-output
 ```

@@ -1078,7 +1078,16 @@ function reasonWithUpdatedDuration(
 
 function groupingMaxDurationSecondsForModel(videoModel) {
   const model = String(videoModel || "").trim();
-  return model === "sd2.5-720p" || model === "sd2.5-720p-cheap" ? 30 : 15;
+  // Historical grouping records retain their original duration limits.
+  return [
+    "sd2.5-720p",
+    "wanx-3.0",
+    "wanx-3.0-discount-720p",
+    "sd2.5-720p-cheap",
+    "sd2.5-720p-new",
+  ].includes(model)
+    ? 30
+    : 15;
 }
 
 function validateGroupingCandidateProvenance({

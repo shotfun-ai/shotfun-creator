@@ -31,7 +31,7 @@ export const OUTPUT_SCHEMA = {
       desc: "任务状态",
     },
     resultUrls: { type: "string[]", desc: "提取的 HTTP URL" },
-    assetRefs: { type: "string[]", desc: "Asset://... 或 asset-... 引用" },
+    assetRefs: { type: "string[]", desc: "assetId://... 或 asset-... 引用" },
     textArtifacts: {
       type: "object[]",
       desc: "文本类结果产物，如 LLM content / response",
@@ -275,42 +275,42 @@ export const CAPABILITY_SCHEMA = {
         default: [],
         cli: "--image-url",
         repeatable: true,
-        desc: "参考图 URL，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 Asset://",
+        desc: "参考图 URL，可重复；支持客户端报白的 SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 assetId://",
       },
       imageRefs: {
         type: "string[]",
         default: [],
         cli: "--image-ref",
         repeatable: true,
-        desc: "URL 或 Asset:// 引用，可重复；需要客户端报白的非 Cheap SD2 真人参考图优先传已报白的 Asset:// 引用",
+        desc: "URL 或 assetId:// 引用，可重复；支持客户端报白的 SD2 真人参考图优先传已报白的 assetId:// 引用",
       },
       imageFiles: {
         type: "string[]",
         default: [],
         cli: "--image-file",
         repeatable: true,
-        desc: "本地参考图，自动上传，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 Asset://",
+        desc: "本地参考图，自动上传，可重复；支持客户端报白的 SD2 遇到真人参考图时必须配合 --asset-mode asset 先转 assetId://",
       },
       videoUrls: {
         type: "string[]",
         default: [],
         cli: "--video-url",
         repeatable: true,
-        desc: "参考视频 URL，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考视频时必须配合 --asset-mode asset 先转 Asset://",
+        desc: "参考视频 URL，可重复；支持客户端报白的 SD2 遇到真人参考视频时必须配合 --asset-mode asset 先转 assetId://",
       },
       videoRefs: {
         type: "string[]",
         default: [],
         cli: "--video-ref",
         repeatable: true,
-        desc: "视频 URL 或 Asset:// 引用，可重复；需要客户端报白的非 Cheap SD2 真人参考视频优先传已报白的 Asset:// 引用",
+        desc: "视频 URL 或 assetId:// 引用，可重复；支持客户端报白的 SD2 真人参考视频优先传已报白的 assetId:// 引用",
       },
       videoFiles: {
         type: "string[]",
         default: [],
         cli: "--video-file",
         repeatable: true,
-        desc: "本地参考视频，自动上传或按模型能力报白为 Video Asset，可重复；需要客户端报白的非 Cheap SD2 遇到真人参考视频时必须配合 --asset-mode asset",
+        desc: "本地参考视频，自动上传或按模型能力报白为 Video Asset，可重复；支持客户端报白的 SD2 遇到真人参考视频时必须配合 --asset-mode asset",
       },
       audioUrls: {
         type: "string[]",
@@ -324,7 +324,7 @@ export const CAPABILITY_SCHEMA = {
         default: [],
         cli: "--audio-ref",
         repeatable: true,
-        desc: "音频 URL 或 Asset:// 引用，可重复",
+        desc: "音频 URL 或 assetId:// 引用，可重复",
       },
       audioFiles: {
         type: "string[]",
@@ -337,7 +337,7 @@ export const CAPABILITY_SCHEMA = {
         type: "json",
         default: {},
         cli: "--pre-whitelisted-asset-uris",
-        desc: "已报白素材映射 JSON，key 为本地路径，value 为 Asset://...",
+        desc: "已报白素材映射 JSON，key 为本地路径，value 为 assetId://...",
       },
       assetCacheDir: {
         type: "string",
@@ -348,7 +348,7 @@ export const CAPABILITY_SCHEMA = {
         type: "enum",
         enumValues: ["asset", "direct-url", "none"],
         cli: "--asset-mode",
-        desc: "默认：支持客户端报白的非 Cheap SD2 为 asset，Seedance Cheap 为 direct-url，其他模型为 none；支持报白的模型可显式传 asset。非 Cheap SD2 使用真人参考图片/视频时必须先得到 Asset:// 再生成",
+        desc: "默认：支持客户端报白的 SD2 为 asset，其他模型为 none；支持报白的模型可显式传 asset。SD2 使用真人参考图片/视频时必须先得到 assetId:// 再生成",
       },
       assetGroupName: {
         type: "string",
@@ -1004,7 +1004,7 @@ export const CAPABILITY_SCHEMA = {
       imageRef: {
         type: "string",
         cli: "--image-ref",
-        desc: "现有 Asset:// 引用",
+        desc: "现有 assetId:// 引用",
       },
       imageFile: { type: "string", cli: "--image-file", desc: "现有本地图片" },
       imageModel: {

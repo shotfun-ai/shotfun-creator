@@ -41,7 +41,7 @@ Before submitting any real talking-head video task, complete these preparation s
    - no text, logos, watermarks, or extra people;
    - enough background space for the target format.
 4. Prepare a voice reference if the user expects voice consistency:
-   - local audio path, remote audio URL, or `Asset://...`;
+   - local audio path, remote audio URL, or `assetId://...`;
    - if omitted, ask whether to proceed without voice reference or generate only a visual talking-head style clip.
 5. Confirm output format before paid generation:
    - `16:9` for horizontal explainers, courses, Bilibili, WeChat article embeds;
@@ -53,8 +53,8 @@ Because `gpt-image2` (also referred to as gpt-image-2) is a high price-tier mode
 
 ## Optional Inputs
 
-- `anchorImage`: existing presenter image path/URL/`Asset://...`. If present and good enough, skip image generation after confirmation.
-- `voiceSample`: voice sample path/URL/`Asset://...`.
+- `anchorImage`: existing presenter image path/URL/`assetId://...`. If present and good enough, skip image generation after confirmation.
+- `voiceSample`: voice sample path/URL/`assetId://...`.
 - `coverTitle`: title text for cover image.
 - `coverSubtitle`: optional subtitle. Default: no subtitle.
 - `targetPlatform`: `douyin`, `xiaohongshu`, `wechat-video`, `bilibili`, `course`, or custom.
@@ -133,10 +133,10 @@ If voice consistency is required:
 
 - confirm the voice sample is available;
 - convert unsupported local formats when necessary;
-- create ShotFun project assets when the downstream model requires `Asset://...`;
+- create ShotFun project assets when the downstream model requires `assetId://...`;
 - never store voice samples, private asset URLs, or signed URLs in tracked skill files.
 
-When generating a separate narration track, default to `seed_audio` for both ordinary speech and reference-audio generation. Pass the confirmed script via `--text`, the authorized voice sample via `--audio-url` or `--voice-url`, and an agreed target duration via `--duration-seconds`. Upload local samples to a private, backend-accessible HTTP(S) URL first; do not pass local paths or `Asset://...` as Seed Audio reference URLs. Do not assume this mode creates a reusable voice ID.
+When generating a separate narration track, default to `seed_audio` for both ordinary speech and reference-audio generation. Pass the confirmed script via `--text`, the authorized voice sample via `--audio-url` or `--voice-url`, and an agreed target duration via `--duration-seconds`. Upload local samples to a private, backend-accessible HTTP(S) URL first; do not pass local paths or `assetId://...` as Seed Audio reference URLs. Do not assume this mode creates a reusable voice ID.
 
 Seed Audio costs 5 credits per generated second (RMB 0.02 per second). Confirm the duration and budget before paid generation; the default duration is 5 seconds. Split longer scripts and confirm supported duration bounds rather than assuming an arbitrary-length request is supported. Catalog TTS or legacy cloning requires an explicit user choice.
 

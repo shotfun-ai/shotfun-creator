@@ -17,7 +17,7 @@ Current video models generally generate short clips up to about 15 seconds. If t
 
 Required:
 
-- `anchorImage`: local image path, remote image URL, or existing `Asset://...` reference for the presenter. Accept `portrait` as an alias.
+- `anchorImage`: local image path, remote image URL, or existing `assetId://...` reference for the presenter (legacy `Asset://...` is accepted). Accept `portrait` as an alias.
 - `script`: spoken script text or path to a script file.
 - `projectCode`: ShotFun project name/code passed to `--project-code`.
 
@@ -150,7 +150,10 @@ Example:
 
 For models requiring asset allowlisting, use `video-generate.js --asset-mode asset` with the typed `--image-file` / `--image-url` and `--audio-file` / `--audio-url` inputs. The service uploads local files, resolves registered region-specific asset tasks, and submits the resulting asset references. For models supporting direct URLs instead, follow the catalog's media constraints without forcing asset registration.
 
-- When reusing existing assets, pass the image through `--image-ref "Asset://..."` and the audio through `--audio-ref "Asset://..."`.
+- SD2.0 models use `sd20_asset_create`; SD2.5 uses `sd25_asset_create`. These pipelines do not create asset groups or send `groupId`.
+- When reusing existing assets, pass the image through `--image-ref "assetId://..."` and the audio through `--audio-ref "assetId://..."`. Legacy `Asset://...` references are converted before SD / Seedance submission.
+- `sd2_mini_720p_discount` rejects reference videos. `wanx-3.0` and `wanx-3.0-discount-720p` support 4–30 seconds at 720P. Always check the current catalog before planning clips.
+- Standard SD2.5 costs 375 credits per generated second plus 75 credits per input-video second for each request. Probe reference durations and include the surcharge in estimates, including repeated use of the same reference.
 - Do not hardcode old LinkAIHub task codes or inject references through raw `--input` to bypass typed reference validation.
 - Pass an explicit `--aspect-ratio` for every video request, including dry runs.
 - If the user's voice sample is `.m4a` and asset creation fails because only `mp3`/`wav` is supported, transcode it first.

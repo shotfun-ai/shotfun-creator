@@ -4,6 +4,8 @@
 
 历史迁移记录，不是当前完整模型目录或报价。当前模型与 taskCode 以 `scripts/core/task-registry.js` / `references/model-catalog.md` 为准，用户询价读取 `references/pricing.md`。
 
+2026-10-29 已按 ShotFun Core `2026.10.23.1` 更新视频生成。下表中的旧 taskCode、资产组流程和已下线模型仅供追溯；当前 SD2.0 / SD2.5 分别使用 `sd20_asset_create` / `sd25_asset_create`，不创建资产组，统一提交 `assetId://` 引用。
+
 ## 字段说明
 
 | 字段 | 说明 |
@@ -43,7 +45,7 @@
 | --- | --- | --- | --- | --- | --- | --- | ---: | --- | --- | ---: | --- |
 | 视频分析 | 视频分析 | gemini-3.5-flash | `agent_video_analyze` | — | gemini, video, analyze, 视频分析 | 单个视频 URL 内容理解与文本分析 | 150 | 150积分/万token | 入参使用 `prompt` 和 `videoUrls`，返回 `rawResponse.analysisText` | 10 | `videoUrls` 是数组，但每次只传一个视频 |
 
-## Registry 同步
+## 2026-05-21 Registry 同步记录
 
 - 已同步到 `scripts/core/task-registry.js` 的 Agent 模型 key：`gpt-image2-cheap`, `nano2`, `seedream5`, `seedream5-pro`, `z-image`, `sd2.0-720p`, `sd2_mini_720p`, `sd2.0-1080p`, `sd2.0-fast-720p`, `happy-horse-720p`, `happy-horse-1080p`, `gemini-3.5-flash`。
 - `references/model-catalog.md` 由 registry 自动生成，不直接手改。

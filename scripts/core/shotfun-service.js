@@ -164,7 +164,7 @@ export async function resolveReferenceAssets({
   assetPipeline = undefined,
 }) {
   const pipeline = normalizeAssetPipeline(assetPipeline);
-  const assetRefs = refs.filter((ref) => ref.startsWith('Asset://'));
+  const assetRefs = refs.filter((ref) => ref.startsWith('Asset://') || ref.startsWith('assetId://'));
   const remoteUrls = refs.filter((ref) => ref.startsWith('http://') || ref.startsWith('https://'));
   const invalidRefs = refs.filter((ref) => !assetRefs.includes(ref) && !remoteUrls.includes(ref));
   if (invalidRefs.length) {
@@ -179,12 +179,14 @@ export async function resolveReferenceAssets({
       assetCreateResponses: [],
     };
 
-  const resolvedGroup = await resolveOrCreateAssetGroup(client, projectCode, {
-    groupId,
-    name: groupName || pipeline.group.defaultName || `shotfun-js-assets-${Date.now()}`,
-    description: description || 'Auto-created by shotfun-js-api-template',
-    pipeline,
-  });
+  const resolvedGroup = pipeline.group.required === false
+    ? { groupId: undefined, response: undefined, reused: false }
+    : await resolveOrCreateAssetGroup(client, projectCode, {
+        groupId,
+        name: groupName || pipeline.group.defaultName || `shotfun-js-assets-${Date.now()}`,
+        description: description || 'Auto-created by shotfun-js-api-template',
+        pipeline,
+      });
 
   const createResponses = [];
   for (const [index, url] of remoteUrls.entries()) {
@@ -246,6 +248,7 @@ function normalizeAssetPipeline(assetPipeline = {}) {
   return {
     mode: assetPipeline.mode || 'default-asset',
     group: {
+      required: assetPipeline.group?.required !== false,
       taskCode: assetPipeline.group?.taskCode,
       reuseScope: assetPipeline.group?.reuseScope || 'run',
       defaultName: assetPipeline.group?.defaultName,
@@ -275,7 +278,7 @@ export async function createAssetGroup(client, projectCode, { name, description,
 }
 
 /**
- * 在指定资产组下创建一个远程图片资产。
+ * 创建远程媒体资产；不需要资产组的 pipeline 不传 groupId。
  */
 export async function createAsset(client, projectCode, groupId, url, name, taskCode, assetType = 'Image') {
   const task = getTaskDefinition('asset.create');
@@ -283,7 +286,7 @@ export async function createAsset(client, projectCode, groupId, url, name, taskC
     projectCode: resolveProjectCode(projectCode),
     taskCode: taskCode || task.taskCode,
     inputParams: {
-      groupId,
+      ...(groupId !== undefined ? { groupId } : {}),
       url,
       name,
       assetType,

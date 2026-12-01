@@ -275,11 +275,11 @@ function isAudioUrl(value) {
 }
 
 function isAssetRef(value) {
-  return typeof value === 'string' && (value.startsWith('Asset://') || /^asset-[A-Za-z0-9_-]+$/.test(value));
+  return typeof value === 'string' && (/^(?:Asset|assetId):\/\//.test(value) || /^asset-[A-Za-z0-9_-]+$/.test(value));
 }
 
 function normalizeAssetRef(value) {
-  return value.startsWith('Asset://') ? value : `Asset://${value}`;
+  return /^(?:Asset|assetId):\/\//.test(value) ? value : `Asset://${value}`;
 }
 
 function isNonEmptyString(value) {

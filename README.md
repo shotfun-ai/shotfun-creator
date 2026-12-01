@@ -115,6 +115,8 @@ git pull --ff-only
 
 调用契约和参数见 `references/model-catalog.md` 与 `references/calling-conventions.md`。需要本地视频处理时安装 `ffmpeg` / `ffprobe`；会员区域默认 `CN`，国际账号设置 `SHOTFUN_REGION=EN`。参考声音和素材应由用户拥有或获得授权。
 
+视频生成服务与 ShotFun Core `2026.10.23.1` 保持一致，支持 Seedance 2.0 / Mini / Mini 折扣版 / Fast / 1080P、Seedance 2.5、MiniMax H3 和万相 3.0 / 折扣版，共 11 个模型。SD 系列统一提交 `assetId://` 引用；SD2.0 使用 `sd20_asset_create`，SD2.5 使用 `sd25_asset_create`，均无需资产组。SD2.5 按生成时长计费，并另计每次请求的输入视频时长费用。完整参数、价格和限制以模型目录及调用约定为准。
+
 ## 许可证
 
 本项目采用 [PolyForm Noncommercial License 1.0.0](./LICENSE)。
@@ -247,6 +249,8 @@ The reusable ShotFun Core services, CLIs, model registry, and voice catalog are 
 - Existing backend text tasks, resumable batches, contract-based artifact saving, model JSON repair review, and compatible video assembly.
 
 See `references/model-catalog.md` and `references/calling-conventions.md` for contracts and parameters. Local video processing requires `ffmpeg` / `ffprobe`. The account region defaults to `CN`; set `SHOTFUN_REGION=EN` for international accounts. Reference voices and media must be owned or authorized by the user.
+
+Video generation matches ShotFun Core `2026.10.23.1`, with 11 models across Seedance 2.0, Mini, Mini Discount, Fast, 1080P, Seedance 2.5, MiniMax H3, and Wanx 3.0 including its discount variant. SD models submit `assetId://` references through `sd20_asset_create` or `sd25_asset_create`, without asset groups. Standard SD2.5 charges for generated seconds plus input-video seconds on each request. See the model catalog and calling conventions for current parameters, prices, and limits.
 
 ## License
 

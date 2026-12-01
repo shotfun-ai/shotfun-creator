@@ -70,6 +70,25 @@ export function estimateCost(steps = []) {
       }
       billableQuantity = totalDurationSeconds;
     }
+    const referenceVideoUnitCredits = Number(task.price?.referenceVideoCreditsPerSecond || 0);
+    let referenceVideoDurationSeconds = 0;
+    if (referenceVideoUnitCredits > 0) {
+      const perRequestDuration = optionalNonNegativeNumber(step.referenceVideoDurationSeconds);
+      const totalReferenceDuration = optionalNonNegativeNumber(step.totalReferenceVideoDurationSeconds);
+      if (
+        (step.referenceVideoDurationSeconds !== undefined && perRequestDuration === null) ||
+        (step.totalReferenceVideoDurationSeconds !== undefined && totalReferenceDuration === null) ||
+        (step.hasReferenceVideos && perRequestDuration === null && totalReferenceDuration === null)
+      ) {
+        throw new Error(`Video cost estimate for ${step.registryId} requires a valid referenceVideoDurationSeconds or totalReferenceVideoDurationSeconds for input videos.`);
+      }
+      referenceVideoDurationSeconds = totalReferenceDuration ?? (perRequestDuration === null ? 0 : perRequestDuration * count);
+      if (step.hasReferenceVideos && referenceVideoDurationSeconds <= 0) {
+        throw new Error(`Video cost estimate for ${step.registryId} requires a positive input video duration.`);
+      }
+    }
+    const generatedEstimated = roundMoney(billableQuantity * unitCredits);
+    const referenceVideoEstimated = roundMoney(referenceVideoDurationSeconds * referenceVideoUnitCredits);
     return {
       registryId: step.registryId,
       count,
@@ -79,7 +98,13 @@ export function estimateCost(steps = []) {
       durationSeconds,
       totalDurationSeconds,
       billableQuantity,
-      estimated: roundMoney(billableQuantity * unitCredits),
+      estimated: roundMoney(generatedEstimated + referenceVideoEstimated),
+      ...(referenceVideoUnitCredits > 0 ? {
+        generatedEstimated,
+        referenceVideoUnitCredits,
+        referenceVideoDurationSeconds,
+        referenceVideoEstimated,
+      } : {}),
       currency: task.price?.currency || 'CNY',
       priceTier: task.price?.priceTier,
       priceVerified: Boolean(task.price?.verified),

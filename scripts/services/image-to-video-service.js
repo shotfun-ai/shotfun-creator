@@ -28,9 +28,9 @@ export const REDRAW_GROUP_VIDEO_WRAPPER_ID = 'redraw-generate-video-groups';
 export const DRAMA_SUPPLEMENT_VIDEO_WRAPPER_ID = 'drama-gen-generate-supplement-shot';
 export const REDRAW_SUPPLEMENT_VIDEO_WRAPPER_ID = 'redraw-generate-supplement-shot';
 export const DRAMA_GROUP_VIDEO_DIRECT_CALL_ERROR =
-  'Short-drama group videos require the active workflow generate-video-groups.mjs wrapper (not bundled in shotfun-creator). Do not call video-generate.js or generateVideo() directly for EP/GROUP video clips.';
+  'Short-drama group videos must be submitted through agent-skills/drama-gen/scripts/generate-video-groups.mjs. Do not call shotfun-core video-generate.js or generateVideo() directly for EP/GROUP video clips.';
 export const REDRAW_GROUP_VIDEO_DIRECT_CALL_ERROR =
-  'Redraw group videos require the active redraw workflow generate-video-groups.mjs wrapper (not bundled in shotfun-creator). Do not call video-generate.js or generateVideo() directly for redraw EP/GROUP video clips.';
+  'Redraw group videos must be submitted through agent-skills/redraw/scripts/generate-video-groups.mjs. Do not call shotfun-core video-generate.js or generateVideo() directly for redraw EP/GROUP video clips.';
 const ASSET_CACHE_TTL_MS = 25 * 24 * 60 * 60 * 1000;
 const DRAMA_GROUP_VIDEO_LIMITS = Object.freeze({
   images: 9,
@@ -175,12 +175,17 @@ export async function generateVideo(options, deps = {}) {
     buildVideoTaskInputParams({
       preset,
       normalized,
-      imageUrls: imageMedia.values,
-      videoUrls: videoMedia.values,
+      imageUrls: imageMedia.values.map((ref) => formatAssetReference(preset, ref)),
+      videoUrls: videoMedia.values.map((ref) => formatAssetReference(preset, ref)),
       audioUrls: audioMedia.values,
       durationSeconds,
     }),
   );
+  for (const field of ['imageUrls', 'videoUrls', 'audioUrls']) {
+    if (Array.isArray(inputParams[field])) {
+      inputParams[field] = inputParams[field].map(ref => formatAssetReference(preset, ref));
+    }
+  }
   assertMediaUrlArrayInputLimits(preset, inputParams);
 
   return await (deps.runTask || runTask)({
@@ -204,6 +209,12 @@ export async function generateVideo(options, deps = {}) {
 }
 
 function assertInputFormatMediaSupport(preset, normalized, assetMode) {
+  if (preset.inputFormat === 'standard' && preset.supports?.referenceVideo === false) {
+    const videoInputs = [normalized.videoRefs, normalized.videoUrls, normalized.videoFiles, normalized.input?.videoUrls].flatMap(cleanList);
+    if (videoInputs.length > 0) {
+      throw new ShotFunOpenApiError(`${normalized.model} does not support reference video inputs.`);
+    }
+  }
   if (preset.inputFormat === 'media-url-arrays') {
     const imageInputs = [normalized.imageRefs, normalized.imageUrls, normalized.imageFiles].flatMap(cleanList);
     const videoInputs = [normalized.videoRefs, normalized.videoUrls, normalized.videoFiles].flatMap(cleanList);
@@ -223,7 +234,7 @@ function assertInputFormatMediaSupport(preset, normalized, assetMode) {
     return;
   }
 
-  // `image-file-infos` 是历史格式名；Kling Omni 当前通过同一个 fileInfos 接收图片和视频 URL。
+  // `image-file-infos` 是历史格式名，通过同一个 fileInfos 接收图片和视频 URL。
   if (preset.inputFormat !== 'image-file-infos') return;
 
   if (assetMode === 'asset') {
@@ -360,6 +371,11 @@ function buildVideoTaskInputParams({ preset, normalized, imageUrls, videoUrls, a
     generateAudio: normalized.generateAudio,
     input: normalized.input,
   });
+}
+
+function formatAssetReference(preset, ref) {
+  const scheme = preset.assetPipeline?.asset?.refScheme;
+  return scheme && isAssetRef(ref) ? ref.replace(/^(?:Asset|assetId):\/\//, scheme) : ref;
 }
 
 function resolveSubmittedVideoTaskCode(taskCode, deps = {}) {
@@ -582,8 +598,9 @@ async function resolveMediaInputs({
           ? {
               mode: assetPipeline.mode,
               refs: allRefs,
-              resolveAssetGroup: true,
-              ...(hasValue(normalized.assetGroupId) ? { assetGroupId: normalized.assetGroupId } : {}),
+              resolveAssetGroup: assetPipeline.group?.required !== false,
+              ...(assetPipeline.group?.required !== false && hasValue(normalized.assetGroupId)
+                ? { assetGroupId: normalized.assetGroupId } : {}),
               assetPipeline,
             }
           : undefined,
@@ -785,13 +802,6 @@ function buildDefaultAssetPipeline(assetType = 'Image') {
 
 function defaultAssetMode(model) {
   if (model === 'sd-reference') return 'asset';
-  if (
-    model === 'sd2.0-720p-cheap' ||
-    model === 'sd2.5-720p-cheap' ||
-    model === 'sd2.0-1080p-cheap'
-  ) {
-    return 'direct-url';
-  }
   if (isSeedanceModel(model)) return 'asset';
   return 'none';
 }
@@ -848,7 +858,7 @@ function hasValue(value) {
 }
 
 function isAssetRef(value) {
-  return String(value || '').startsWith('Asset://');
+  return /^(?:Asset|assetId):\/\//.test(String(value || ''));
 }
 
 function isHttpUrl(value) {
@@ -979,6 +989,7 @@ async function writeCachedAssetUri({
 }
 
 async function readCachedAssetGroupId(normalized, projectCode, assetPipeline, region) {
+  if (assetPipeline.group?.required === false) return undefined;
   const paths = cachePaths(normalized, projectCode);
   if (!paths) return undefined;
   const cache = await readMergedJson(paths.assetGroupFiles);
@@ -994,6 +1005,7 @@ async function readCachedAssetGroupId(normalized, projectCode, assetPipeline, re
 }
 
 async function writeCachedAssetGroupId(normalized, projectCode, assetPipeline, assetGroupId, region) {
+  if (assetPipeline.group?.required === false) return;
   if (assetGroupId === undefined || assetGroupId === null || assetGroupId === '') return;
   const paths = cachePaths(normalized, projectCode);
   if (!paths) return;
